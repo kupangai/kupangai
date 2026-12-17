@@ -1,0 +1,103 @@
+export interface FlatBookmark {
+  id: string;
+  title: string;
+  url: string;
+  parentId: string;
+  parentPath: string;
+  dateAdded?: number;
+}
+
+export interface FolderNode {
+  id: string;
+  title: string;
+  path: string;
+  children: FolderNode[];
+}
+
+export async function getFullTree(): Promise<browser.Bookmarks.BookmarkTreeNode[]> {
+  return browser.bookmarks.getTree();
+}
+
+export function flattenBookmarks(
+  nodes: browser.Bookmarks.BookmarkTreeNode[],
+  parentPath = "",
+): FlatBookmark[] {
+  const result: FlatBookmark[] = [];
+
+  for (const node of nodes) {
+    const currentPath = parentPath
+      ? `${parentPath}/${node.title}`
+      : node.title;
+
+    if (node.url) {
+      result.push({
+        id: node.id,
+        title: node.title ?? "",
+        url: node.url,
+        parentId: node.parentId ?? "0",
+        parentPath: parentPath || "Root",
+        dateAdded: node.dateAdded,
+      });
+    }
+
+    if (node.children) {
+      result.push(...flattenBookmarks(node.children, currentPath));
+    }
+  }
+
+  return result;
+}
+
+export function extractFolders(
+  nodes: browser.Bookmarks.BookmarkTreeNode[],
+  parentPath = "",
+): FolderNode[] {
+  const result: FolderNode[] = [];
+
+  for (const node of nodes) {
+    if (!node.url && node.children) {
+      const currentPath = parentPath
+        ? `${parentPath}/${node.title}`
+        : node.title;
+
+      result.push({
+        id: node.id,
+        title: node.title ?? "",
+        path: currentPath,
+        children: extractFolders(node.children, currentPath),
+      });
+    }
+  }
+
+  return result;
+}
+
+export function getFolderPaths(folders: FolderNode[]): string[] {
+  const paths: string[] = [];
+  for (const folder of folders) {
+    if (folder.path) {
+      paths.push(folder.path);
+    }
+    paths.push(...getFolderPaths(folder.children));
+  }
+  return paths;
+}
+
+export function findFolderByPath(
+  folders: FolderNode[],
+  path: string,
+): FolderNode | undefined {
+  for (const folder of folders) {
+    if (folder.path === path) return folder;
+    const found = findFolderByPath(folder.children, path);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function getUncategorizedBookmarks(
+  bookmarks: FlatBookmark[],
+  rootFolderNames = ["Bookmarks Bar", "Bookmarks bar", "Bookmarks Toolbar", "Other Bookmarks", "Other bookmarks"],
+): FlatBookmark[] {
+  return bookmarks.filter((b) => rootFolderNames.includes(b.parentPath));
+}

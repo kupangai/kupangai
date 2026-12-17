@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#6366f1"/>
+      <stop offset="100%" style="stop-color:#4f46e5"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="20" fill="url(#bg)"/>
+  <!-- Bookmark shape -->
+  <path d="M40 24h48a4 4 0 0 1 4 4v76a4 4 0 0 1-6.4 3.2L64 90.4l-21.6 16.8A4 4 0 0 1 36 104V28a4 4 0 0 1 4-4z" fill="white" opacity="0.95"/>
+  <!-- AI sparkle dots -->
+  <circle cx="54" cy="52" r="4" fill="#6366f1"/>
+  <circle cx="74" cy="52" r="4" fill="#6366f1"/>
+  <circle cx="64" cy="68" r="4" fill="#6366f1"/>
+  <circle cx="54" cy="52" r="1.5" fill="white"/>
+  <circle cx="74" cy="52" r="1.5" fill="white"/>
+  <circle cx="64" cy="68" r="1.5" fill="white"/>
+</svg>
