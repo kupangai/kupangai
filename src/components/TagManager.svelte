@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tagStorage } from "~/lib/storage/tags";
+  import { sendMessage } from "~/lib/messaging";
 
   interface BookmarkWithTags {
     id: string;
@@ -12,6 +13,8 @@
   let selectedTag = $state<string | null>(null);
   let bookmarksForTag = $state<BookmarkWithTags[]>([]);
   let loading = $state(true);
+  let generating = $state(false);
+  let genMessage = $state("");
 
   async function loadTags() {
     loading = true;
@@ -43,6 +46,43 @@
     await tagStorage.removeTag(bookmarkId, tag);
     bookmarksForTag = bookmarksForTag.filter((b) => b.id !== bookmarkId);
     allTags = await tagStorage.getAllTags();
+  }
+
+  async function generateTags() {
+    generating = true;
+    genMessage = "";
+
+    const treeRes = await sendMessage({ type: "get-bookmark-tree" });
+    if (!treeRes.ok || !("data" in treeRes)) {
+      genMessage = "error" in treeRes ? (treeRes.error as string) : "Failed to load bookmarks";
+      generating = false;
+      return;
+    }
+
+    const data = treeRes.data as { bookmarks: { id: string }[] };
+    const existingTagMap = await tagStorage.getAll();
+    const untaggedIds = data.bookmarks
+      .map((b) => b.id)
+      .filter((id) => !existingTagMap[id] || existingTagMap[id].length === 0);
+
+    if (untaggedIds.length === 0) {
+      genMessage = "All bookmarks already have tags!";
+      generating = false;
+      setTimeout(() => (genMessage = ""), 3000);
+      return;
+    }
+
+    const res = await sendMessage({ type: "generate-tags", bookmarkIds: untaggedIds });
+    if (res.ok && "data" in res) {
+      const tags = (res.data as { tags: Record<string, string[]> }).tags;
+      const count = Object.keys(tags).length;
+      genMessage = `Generated tags for ${count} bookmark${count !== 1 ? "s" : ""}`;
+    } else {
+      genMessage = "error" in res ? (res.error as string) : "Generation failed";
+    }
+    generating = false;
+    await loadTags();
+    setTimeout(() => (genMessage = ""), 3000);
   }
 
   loadTags();
@@ -94,9 +134,29 @@
       {/if}
     </div>
   {:else}
-    <p class="text-sm text-gray-600 dark:text-gray-400">
-      Tags provide an additional way to organize bookmarks beyond folders.
-    </p>
+    <div class="flex items-center justify-between">
+      <p class="text-sm text-gray-600 dark:text-gray-400">
+        Tags provide an additional way to organize bookmarks beyond folders.
+      </p>
+      <button
+        onclick={generateTags}
+        disabled={generating}
+        class="shrink-0 px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+      >
+        {generating ? "Generating..." : "AI Generate"}
+      </button>
+    </div>
+
+    {#if genMessage}
+      <p class="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded">{genMessage}</p>
+    {/if}
+
+    {#if generating}
+      <div class="flex items-center gap-2 py-2">
+        <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">AI is generating tags... This may take a moment.</p>
+      </div>
+    {/if}
 
     {#if allTags.length > 0}
       <div class="flex flex-wrap gap-1.5">
@@ -109,9 +169,9 @@
           </button>
         {/each}
       </div>
-    {:else}
+    {:else if !generating}
       <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-        No tags yet. Tags will be suggested by AI during organization, or you can add them manually from the bookmark manager.
+        No tags yet. Click "AI Generate" to automatically tag your bookmarks.
       </p>
     {/if}
   {/if}

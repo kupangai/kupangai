@@ -20,7 +20,8 @@ export type MessageRequest =
   | { type: "set-note"; bookmarkId: string; note: string }
   | { type: "export-health"; format: "json" | "csv" }
   | { type: "export-duplicates"; format: "json" | "csv" }
-  | { type: "list-models"; config: ProviderConfig };
+  | { type: "list-models"; config: ProviderConfig }
+  | { type: "generate-tags"; bookmarkIds: string[] };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

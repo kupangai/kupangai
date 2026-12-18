@@ -55,4 +55,16 @@ export const tagStorage = {
       .filter(([, tags]) => tags.includes(tag))
       .map(([id]) => id);
   },
+
+  async setBatch(batch: Record<string, string[]>): Promise<void> {
+    const all = await this.getAll();
+    for (const [id, tags] of Object.entries(batch)) {
+      const existing = all[id] ?? [];
+      const merged = [...new Set([...existing, ...tags])];
+      if (merged.length > 0) {
+        all[id] = merged;
+      }
+    }
+    await storage.setItem("local:bookmarkTags", all);
+  },
 };

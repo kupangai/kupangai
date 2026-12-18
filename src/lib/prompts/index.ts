@@ -94,3 +94,39 @@ Respond with a JSON object. Example:
     { role: "user" as const, content: user },
   ];
 }
+
+export function buildTagsPrompt(
+  bookmarks: { id: string; title: string; url: string }[],
+  existingTags: string[],
+): { role: "system" | "user"; content: string }[] {
+  const bookmarkList = bookmarks
+    .map((b) => `  - [${b.id}] "${b.title}" → ${b.url}`)
+    .join("\n");
+
+  const tagList = existingTags.length > 0
+    ? `\nEXISTING TAGS (reuse when appropriate):\n${existingTags.map((t) => `  - ${t}`).join("\n")}`
+    : "";
+
+  const system = `You generate tags for bookmarks based on their title and URL.
+
+RULES:
+1. Respond ONLY with valid JSON — no markdown, no explanation.
+2. The JSON must be an object mapping bookmark IDs to arrays of tags.
+3. Each bookmark should get 1-3 short, lowercase tags.
+4. Tags should describe the topic, technology, or content type (e.g., "javascript", "tutorial", "news", "devops").
+5. STRONGLY prefer reusing existing tags. The total number of unique tags across all bookmarks should stay under 50.
+6. Tags must be single words or hyphenated (e.g., "machine-learning", not "machine learning").
+7. Only introduce a new tag if no existing tag fits.${tagList}`;
+
+  const user = `Generate tags for these bookmarks:
+
+${bookmarkList}
+
+Respond with a JSON object. Example:
+{"abc123": ["javascript", "tutorial", "react"], "def456": ["news", "tech"]}`;
+
+  return [
+    { role: "system" as const, content: system },
+    { role: "user" as const, content: user },
+  ];
+}

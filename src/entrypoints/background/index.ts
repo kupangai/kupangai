@@ -12,12 +12,13 @@ import {
   ensureFolderExists,
   batchBookmarks,
 } from "~/lib/bookmarks/organizer";
-import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt } from "~/lib/prompts";
+import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt, buildTagsPrompt } from "~/lib/prompts";
 import { checkBookmarks, checkWayback } from "~/lib/bookmarks/health";
 import { findDuplicates } from "~/lib/bookmarks/duplicates";
 import { healthCheckSettingsStorage } from "~/lib/storage/settings";
 import { historyStorage } from "~/lib/storage/history";
 import { notesStorage } from "~/lib/storage/notes";
+import { tagStorage } from "~/lib/storage/tags";
 import type { MessageRequest } from "~/lib/messaging";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
@@ -615,6 +616,66 @@ async function handleMessage(
         }
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Export failed" };
+      }
+    }
+
+    case "generate-tags": {
+      const config = await settingsStorage.get();
+      if (!config) {
+        return { ok: false, error: "No AI provider configured" };
+      }
+      try {
+        const bookmarkData: { id: string; title: string; url: string }[] = [];
+        for (const id of message.bookmarkIds) {
+          try {
+            const [bm] = await browser.bookmarks.get(id);
+            if (bm?.url) {
+              bookmarkData.push({ id, title: bm.title ?? "", url: bm.url });
+            }
+          } catch { /* skip missing */ }
+        }
+
+        if (bookmarkData.length === 0) {
+          return { ok: true, data: { tags: {} } };
+        }
+
+        const existingTags = await tagStorage.getAllTags();
+        const provider = createProvider(config);
+        const batches = batchBookmarks(bookmarkData, 30);
+        const allTags: Record<string, string[]> = {};
+
+        for (const batch of batches) {
+          const prompt = buildTagsPrompt(batch, existingTags);
+          const response = await provider.chat(prompt);
+          const jsonMatch = response.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed: Record<string, string[]> = JSON.parse(jsonMatch[0]);
+            Object.assign(allTags, parsed);
+          }
+        }
+
+        const MAX_UNIQUE_TAGS = 50;
+        const allowedTags = new Set(existingTags);
+        for (const tags of Object.values(allTags)) {
+          for (const t of tags) allowedTags.add(t);
+        }
+        if (allowedTags.size > MAX_UNIQUE_TAGS) {
+          const allowed = new Set(existingTags);
+          const newTags = [...allowedTags].filter((t) => !allowed.has(t));
+          const budget = MAX_UNIQUE_TAGS - allowed.size;
+          const kept = new Set([...allowed, ...newTags.slice(0, Math.max(0, budget))]);
+          for (const [id, tags] of Object.entries(allTags)) {
+            allTags[id] = tags.filter((t) => kept.has(t));
+          }
+        }
+
+        await tagStorage.setBatch(allTags);
+        return { ok: true, data: { tags: allTags } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Tag generation failed",
+        };
       }
     }
 
