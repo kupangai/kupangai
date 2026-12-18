@@ -1,6 +1,6 @@
 # Kupangai
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-yellow?logo=buymeacoffee&logoColor=black)](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml)
+[![Support development](https://img.shields.io/badge/Support_development-pink?logo=githubsponsors&logoColor=white)](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 > *Kupanga* (Swahili) — to organize, classify, put in order.
