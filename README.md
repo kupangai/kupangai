@@ -1,0 +1,107 @@
+# Bookmarks AI Organizer
+
+A cross-browser extension that uses AI to organize, clean up, and maintain your native browser bookmarks. Works with remote AI providers (OpenAI, Anthropic, Google Gemini) and local inference servers (Ollama, LocalAI, LM Studio, vLLM).
+
+## Features
+
+- **AI-powered organization** — Categorizes bookmarks into folders using your preferred AI model. Preview suggested moves before applying.
+- **Auto-organize** — Automatically categorizes new bookmarks as you add them.
+- **Broken link detection** — Checks all bookmarks for dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
+- **Duplicate detection** — Finds exact URL duplicates, near-duplicates (same page, different tracking params), and title-based matches.
+- **Virtual tags** — Tag bookmarks for cross-folder organization without changing the native bookmark tree.
+- **Periodic health checks** — Scheduled background checks to keep your collection healthy.
+- **Multi-provider AI** — Bring your own key. Supports any OpenAI-compatible endpoint (OpenAI, Ollama, LocalAI, LM Studio, Groq, OpenRouter, vLLM), Anthropic (Claude), and Google Gemini natively.
+- **Privacy-first** — All data stays in your browser. API keys stored locally, never synced.
+
+## Supported Browsers
+
+| Browser | Manifest | Status |
+|---------|----------|--------|
+| Chrome  | V3       | Supported |
+| Edge    | V3       | Supported |
+| Firefox | V2       | Supported |
+| Safari  | —        | Not yet   |
+
+## Getting Started
+
+### Prerequisites
+
+- [mise](https://mise.jdx.dev/) (or Node.js 22+)
+
+### Install
+
+```sh
+git clone https://github.com/<your-username>/bookmarks-ai-organizer.git
+cd bookmarks-ai-organizer
+mise install   # installs Node via mise
+npm install
+```
+
+### Development
+
+```sh
+mise run dev            # Chrome with HMR
+mise run dev:firefox    # Firefox with HMR
+```
+
+Then load the extension in your browser:
+
+- **Chrome/Edge**: Go to `chrome://extensions`, enable Developer mode, click "Load unpacked", select `.output/chrome-mv3/`
+- **Firefox**: Go to `about:debugging#/runtime/this-firefox`, click "Load Temporary Add-on", select any file in `.output/firefox-mv2/`
+
+### Build
+
+```sh
+mise run build:all      # production build for all browsers
+mise run zip:all        # build + zip for distribution
+```
+
+### Type Check & Test
+
+```sh
+mise run check          # Svelte type checking
+mise run test           # run tests
+```
+
+## Configuration
+
+After installing the extension, click the extension icon and open **Settings** (gear icon):
+
+1. **AI Provider** — Select your provider type, enter the base URL and API key, choose a model, and hit "Test Connection".
+2. **Organization** — Toggle auto-organize, allow/disallow new folder creation, set batch size.
+3. **Health Checks** — Enable periodic checks and set the interval.
+
+### Example Provider Configs
+
+| Provider | Type | Base URL | Model |
+|----------|------|----------|-------|
+| OpenAI | OpenAI-Compatible | `https://api.openai.com/v1` | `gpt-4o` |
+| Ollama (local) | OpenAI-Compatible | `http://localhost:11434/v1` | `llama3` |
+| Anthropic | Anthropic | `https://api.anthropic.com` | `claude-sonnet-4-20250514` |
+| Gemini | Google Gemini | `https://generativelanguage.googleapis.com` | `gemini-2.0-flash` |
+| Groq | OpenAI-Compatible | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
+| LM Studio (local) | OpenAI-Compatible | `http://localhost:1234/v1` | (your loaded model) |
+
+## Releasing
+
+Push a version tag to trigger the release workflow:
+
+```sh
+# bump version in package.json, then:
+git tag v0.1.0
+git push --tags
+```
+
+This builds zips for both browsers and creates a GitHub Release with the artifacts attached.
+
+## Tech Stack
+
+- [WXT](https://wxt.dev) — Cross-browser extension framework
+- [Svelte 5](https://svelte.dev) — UI framework
+- [TypeScript](https://www.typescriptlang.org/)
+- [Tailwind CSS 4](https://tailwindcss.com/)
+- [Vitest](https://vitest.dev/) — Testing
+
+## License
+
+<!-- TODO: Choose a license -->
