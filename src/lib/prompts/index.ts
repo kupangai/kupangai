@@ -65,3 +65,32 @@ Which folder?`;
     { role: "user" as const, content: user },
   ];
 }
+
+export function buildNotesPrompt(
+  bookmarks: { id: string; title: string; url: string }[],
+): { role: "system" | "user"; content: string }[] {
+  const bookmarkList = bookmarks
+    .map((b) => `  - [${b.id}] "${b.title}" → ${b.url}`)
+    .join("\n");
+
+  const system = `You generate short descriptions for bookmarks based on their title and URL.
+
+RULES:
+1. Respond ONLY with valid JSON — no markdown, no explanation.
+2. The JSON must be an object mapping bookmark IDs to one-line descriptions (max 80 chars each).
+3. Descriptions should help a user understand what the page is about.
+4. If the title is already clear, keep the description very brief.
+5. If the title is cryptic, infer from the URL domain and path.`;
+
+  const user = `Generate short descriptions for these bookmarks:
+
+${bookmarkList}
+
+Respond with a JSON object. Example:
+{"abc123": "JavaScript framework documentation", "def456": "Tech news aggregator"}`;
+
+  return [
+    { role: "system" as const, content: system },
+    { role: "user" as const, content: user },
+  ];
+}

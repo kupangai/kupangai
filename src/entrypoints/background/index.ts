@@ -12,13 +12,16 @@ import {
   ensureFolderExists,
   batchBookmarks,
 } from "~/lib/bookmarks/organizer";
-import { buildCategorizationPrompt, buildSingleBookmarkPrompt } from "~/lib/prompts";
+import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt } from "~/lib/prompts";
 import { checkBookmarks, checkWayback } from "~/lib/bookmarks/health";
 import { findDuplicates } from "~/lib/bookmarks/duplicates";
 import { healthCheckSettingsStorage } from "~/lib/storage/settings";
+import { historyStorage } from "~/lib/storage/history";
+import { notesStorage } from "~/lib/storage/notes";
 import type { MessageRequest } from "~/lib/messaging";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
+const ROOT_FOLDER_IDS = new Set(["0", "1", "2", "3", "toolbar_____", "menu________", "unfiled_____", "mobile______"]);
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
@@ -64,11 +67,20 @@ async function autoOrganizeBookmark(
       bookmark.url,
     );
     const suggestedFolder = (await provider.chat(prompt)).trim();
-
     if (!suggestedFolder) return;
 
+    const originalParentId = bookmark.parentId ?? "1";
     const folderId = await ensureFolderExists(suggestedFolder, folders);
     await browser.bookmarks.move(bookmark.id, { parentId: folderId });
+
+    await historyStorage.push({
+      type: "move",
+      description: `Auto-organized "${bookmark.title}" → ${suggestedFolder}`,
+      bookmarkId: bookmark.id,
+      title: bookmark.title ?? "",
+      url: bookmark.url,
+      originalParentId,
+    });
   } catch (e) {
     console.error("Auto-organize failed:", e);
   }
@@ -85,6 +97,14 @@ async function setupPeriodicHealthCheck() {
   }
 }
 
+async function updateBadge(brokenCount: number) {
+  const text = brokenCount > 0 ? String(brokenCount) : "";
+  await browser.action.setBadgeText({ text });
+  await browser.action.setBadgeBackgroundColor({
+    color: brokenCount > 0 ? "#dc2626" : "#6366f1",
+  });
+}
+
 async function runPeriodicHealthCheck() {
   const tree = await getFullTree();
   const bookmarks = flattenBookmarks(tree);
@@ -93,9 +113,25 @@ async function runPeriodicHealthCheck() {
   const broken = results.filter(
     (r) => r.status === "broken" || r.status === "error",
   );
-  if (broken.length > 0) {
-    console.log(`Periodic health check: ${broken.length} broken bookmarks found`);
+  await updateBadge(broken.length);
+}
+
+function findEmptyFolders(
+  nodes: browser.Bookmarks.BookmarkTreeNode[],
+): browser.Bookmarks.BookmarkTreeNode[] {
+  const empties: browser.Bookmarks.BookmarkTreeNode[] = [];
+  for (const node of nodes) {
+    if (!node.url && node.children) {
+      empties.push(...findEmptyFolders(node.children));
+      const hasContent = node.children.some(
+        (c) => c.url || (c.children && c.children.length > 0),
+      );
+      if (!hasContent && !ROOT_FOLDER_IDS.has(node.id)) {
+        empties.push(node);
+      }
+    }
   }
+  return empties;
 }
 
 async function handleMessage(
@@ -213,8 +249,22 @@ async function handleMessage(
 
         for (const s of message.suggestions) {
           try {
+            const [bm] = await browser.bookmarks.get(s.bookmarkId);
+            const originalParentId = bm.parentId ?? "1";
+            const originalIndex = bm.index;
+
             const folderId = await ensureFolderExists(s.targetFolder, folders);
             await browser.bookmarks.move(s.bookmarkId, { parentId: folderId });
+
+            await historyStorage.push({
+              type: "move",
+              description: `Moved "${bm.title}" → ${s.targetFolder}`,
+              bookmarkId: s.bookmarkId,
+              title: bm.title ?? "",
+              url: bm.url,
+              originalParentId,
+              originalIndex,
+            });
             moved++;
           } catch (e) {
             errors.push(
@@ -265,6 +315,11 @@ async function handleMessage(
           5,
           healthSettings.timeoutMs,
         );
+
+        const broken = results.filter(
+          (r) => r.status === "broken" || r.status === "error",
+        );
+        await updateBadge(broken.length);
 
         const serialized = results.map((r) => ({
           bookmarkId: r.bookmark.id,
@@ -329,7 +384,17 @@ async function handleMessage(
         const errors: string[] = [];
         for (const id of message.ids) {
           try {
+            const [bm] = await browser.bookmarks.get(id);
             await browser.bookmarks.remove(id);
+            await historyStorage.push({
+              type: "delete",
+              description: `Deleted "${bm.title}"`,
+              bookmarkId: id,
+              title: bm.title ?? "",
+              url: bm.url,
+              originalParentId: bm.parentId ?? "1",
+              originalIndex: bm.index,
+            });
             deleted++;
           } catch (e) {
             errors.push(`Failed to delete ${id}: ${e instanceof Error ? e.message : "unknown"}`);
@@ -341,6 +406,215 @@ async function handleMessage(
           ok: false,
           error: e instanceof Error ? e.message : "Delete failed",
         };
+      }
+    }
+
+    case "undo": {
+      return historyStorage.undo();
+    }
+
+    case "get-history": {
+      try {
+        const entries = await historyStorage.getAll();
+        return { ok: true, data: { entries } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Failed to load history",
+        };
+      }
+    }
+
+    case "clean-empty-folders": {
+      try {
+        const tree = await getFullTree();
+        const empties = findEmptyFolders(tree);
+        let removed = 0;
+
+        for (const folder of empties) {
+          try {
+            await historyStorage.push({
+              type: "delete-folder",
+              description: `Removed empty folder "${folder.title}"`,
+              bookmarkId: folder.id,
+              title: folder.title ?? "",
+              originalParentId: folder.parentId ?? "1",
+              originalIndex: folder.index,
+            });
+            await browser.bookmarks.removeTree(folder.id);
+            removed++;
+          } catch {
+            // folder may have been removed as child of a parent already removed
+          }
+        }
+
+        return { ok: true, data: { removed } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Cleanup failed",
+        };
+      }
+    }
+
+    case "search-bookmarks": {
+      try {
+        const results = await browser.bookmarks.search(message.query);
+        const bookmarks = results
+          .filter((b) => b.url)
+          .map((b) => ({
+            id: b.id,
+            title: b.title ?? "",
+            url: b.url!,
+            parentId: b.parentId ?? "0",
+          }));
+        return { ok: true, data: { bookmarks } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Search failed",
+        };
+      }
+    }
+
+    case "generate-notes": {
+      const config = await settingsStorage.get();
+      if (!config) {
+        return { ok: false, error: "No AI provider configured" };
+      }
+      try {
+        const bookmarkData: { id: string; title: string; url: string }[] = [];
+        for (const id of message.bookmarkIds) {
+          try {
+            const [bm] = await browser.bookmarks.get(id);
+            if (bm?.url) {
+              bookmarkData.push({ id, title: bm.title ?? "", url: bm.url });
+            }
+          } catch { /* skip missing */ }
+        }
+
+        if (bookmarkData.length === 0) {
+          return { ok: true, data: { notes: {} } };
+        }
+
+        const provider = createProvider(config);
+        const batches = batchBookmarks(bookmarkData, 30);
+        const allNotes: Record<string, string> = {};
+
+        for (const batch of batches) {
+          const prompt = buildNotesPrompt(batch);
+          const response = await provider.chat(prompt);
+          const jsonMatch = response.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed: Record<string, string> = JSON.parse(jsonMatch[0]);
+            Object.assign(allNotes, parsed);
+          }
+        }
+
+        await notesStorage.setBatch(allNotes);
+        return { ok: true, data: { notes: allNotes } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Note generation failed",
+        };
+      }
+    }
+
+    case "get-notes": {
+      try {
+        const all = await notesStorage.getAll();
+        const notes: Record<string, string> = {};
+        for (const id of message.bookmarkIds) {
+          if (all[id]) notes[id] = all[id];
+        }
+        return { ok: true, data: { notes } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Failed to load notes",
+        };
+      }
+    }
+
+    case "set-note": {
+      try {
+        await notesStorage.set(message.bookmarkId, message.note);
+        return { ok: true, message: "Note saved" };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : "Failed to save note",
+        };
+      }
+    }
+
+    case "export-health": {
+      try {
+        const tree = await getFullTree();
+        const bookmarks = flattenBookmarks(tree);
+        const healthSettings = await healthCheckSettingsStorage.get();
+        const results = await checkBookmarks(bookmarks, 5, healthSettings.timeoutMs);
+
+        const broken = results.filter(
+          (r) => r.status === "broken" || r.status === "error",
+        );
+        await updateBadge(broken.length);
+
+        if (message.format === "json") {
+          const data = results.map((r) => ({
+            title: r.bookmark.title,
+            url: r.bookmark.url,
+            folder: r.bookmark.parentPath,
+            status: r.status,
+            httpStatus: r.httpStatus ?? null,
+            error: r.error ?? null,
+          }));
+          return { ok: true, data: { content: JSON.stringify(data, null, 2), filename: "bookmark-health.json" } };
+        } else {
+          const header = "Title,URL,Folder,Status,HTTP Status,Error";
+          const rows = results.map((r) =>
+            [r.bookmark.title, r.bookmark.url, r.bookmark.parentPath, r.status, r.httpStatus ?? "", r.error ?? ""]
+              .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+              .join(","),
+          );
+          return { ok: true, data: { content: [header, ...rows].join("\n"), filename: "bookmark-health.csv" } };
+        }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Export failed" };
+      }
+    }
+
+    case "export-duplicates": {
+      try {
+        const tree = await getFullTree();
+        const bookmarks = flattenBookmarks(tree);
+        const groups = findDuplicates(bookmarks);
+
+        if (message.format === "json") {
+          const data = groups.map((g) => ({
+            type: g.type,
+            normalizedUrl: g.normalizedUrl,
+            bookmarks: g.bookmarks.map((b) => ({
+              title: b.title,
+              url: b.url,
+              folder: b.parentPath,
+            })),
+          }));
+          return { ok: true, data: { content: JSON.stringify(data, null, 2), filename: "bookmark-duplicates.json" } };
+        } else {
+          const header = "Group Type,Normalized URL,Title,URL,Folder";
+          const rows = groups.flatMap((g) =>
+            g.bookmarks.map((b) =>
+              [g.type, g.normalizedUrl, b.title, b.url, b.parentPath]
+                .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+                .join(","),
+            ),
+          );
+          return { ok: true, data: { content: [header, ...rows].join("\n"), filename: "bookmark-duplicates.csv" } };
+        }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Export failed" };
       }
     }
 

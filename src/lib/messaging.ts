@@ -10,7 +10,16 @@ export type MessageRequest =
   | { type: "check-health" }
   | { type: "check-wayback"; url: string }
   | { type: "find-duplicates" }
-  | { type: "delete-bookmarks"; ids: string[] };
+  | { type: "delete-bookmarks"; ids: string[] }
+  | { type: "undo" }
+  | { type: "get-history" }
+  | { type: "clean-empty-folders" }
+  | { type: "search-bookmarks"; query: string }
+  | { type: "generate-notes"; bookmarkIds: string[] }
+  | { type: "get-notes"; bookmarkIds: string[] }
+  | { type: "set-note"; bookmarkId: string; note: string }
+  | { type: "export-health"; format: "json" | "csv" }
+  | { type: "export-duplicates"; format: "json" | "csv" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }
