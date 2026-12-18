@@ -3,10 +3,11 @@
   import HealthDashboard from "~/components/HealthDashboard.svelte";
   import DuplicateList from "~/components/DuplicateList.svelte";
   import TagManager from "~/components/TagManager.svelte";
+  import NotesManager from "~/components/NotesManager.svelte";
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { sendMessage } from "~/lib/messaging";
 
-  type Tab = "dashboard" | "organize" | "health" | "duplicates" | "tags";
+  type Tab = "dashboard" | "organize" | "health" | "duplicates" | "notes" | "tags";
   let activeTab: Tab = $state("dashboard");
 
   // Search
@@ -172,10 +173,11 @@
         { id: "organize" as Tab, label: "Organize" },
         { id: "health" as Tab, label: "Health" },
         { id: "duplicates" as Tab, label: "Duplicates" },
+        { id: "notes" as Tab, label: "Notes" },
         { id: "tags" as Tab, label: "Tags" },
       ] as tab}
         <button
-          class="flex-1 px-3 py-2 text-xs font-medium transition-colors {activeTab ===
+          class="flex-1 px-2 py-2 text-[11px] font-medium transition-colors {activeTab ===
           tab.id
             ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400'
             : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}"
@@ -330,6 +332,8 @@
         <HealthDashboard />
       {:else if activeTab === "duplicates"}
         <DuplicateList />
+      {:else if activeTab === "notes"}
+        <NotesManager />
       {:else if activeTab === "tags"}
         <TagManager />
       {/if}
