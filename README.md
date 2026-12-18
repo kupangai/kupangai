@@ -1,6 +1,6 @@
 # Kupangai
 
-[![Get Kupangai Pro](https://img.shields.io/badge/Kupangai_Pro-$5-indigo?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiPjxwYXRoIGQ9Ik0xNS43NSA1LjI1YTMgMyAwIDAxMyAzbTMgMGE2IDYgMCAwMS03LjAyOSA1LjkxMmMtLjU2My0uMDk3LTEuMTU5LjAyNi0xLjU2My40M0wxMC41IDE3LjI1SDguMjV2Mi4yNUg2djIuMjVIMi4yNXYtMi44MThjMC0uNTk3LjIzNy0xLjE3LjY1OS0xLjU5MWw2LjQ5OS02LjQ5OWMuNDA0LS40MDQuNTI3LTEgLjQzLTEuNTYzQTYgNiAwIDExMjEuNzUgOC4yNXoiLz48L3N2Zz4=)](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml)
+[![Sponsor](https://img.shields.io/badge/Sponsor-pink?logo=githubsponsors&logoColor=white)](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 > *Kupanga* (Swahili) — to organize, classify, put in order.
