@@ -19,7 +19,8 @@ export type MessageRequest =
   | { type: "get-notes"; bookmarkIds: string[] }
   | { type: "set-note"; bookmarkId: string; note: string }
   | { type: "export-health"; format: "json" | "csv" }
-  | { type: "export-duplicates"; format: "json" | "csv" };
+  | { type: "export-duplicates"; format: "json" | "csv" }
+  | { type: "list-models"; config: ProviderConfig };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

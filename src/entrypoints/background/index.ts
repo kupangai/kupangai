@@ -618,7 +618,55 @@ async function handleMessage(
       }
     }
 
+    case "list-models": {
+      try {
+        const models = await fetchModelList(message.config);
+        return { ok: true, data: { models } };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Failed to fetch models" };
+      }
+    }
+
     default:
       return { ok: false, error: "Unknown message type" };
   }
+}
+
+async function fetchModelList(config: import("~/lib/ai/types").ProviderConfig): Promise<string[]> {
+  const headers: Record<string, string> = {};
+
+  if (config.type === "anthropic") {
+    if (config.apiKey) headers["x-api-key"] = config.apiKey;
+    headers["anthropic-version"] = "2023-06-01";
+    headers["anthropic-dangerous-direct-browser-access"] = "true";
+    const res = await fetch(`${config.baseUrl}/v1/models`, { headers });
+    if (!res.ok) {
+      return [
+        "claude-sonnet-4-20250514",
+        "claude-haiku-35-20241022",
+        "claude-opus-4-20250514",
+      ];
+    }
+    const data: { data: { id: string }[] } = await res.json();
+    return data.data.map((m) => m.id).sort();
+  }
+
+  if (config.type === "gemini") {
+    const url = new URL(`${config.baseUrl}/v1beta/models`);
+    if (config.apiKey) url.searchParams.set("key", config.apiKey);
+    const res = await fetch(url.toString());
+    if (!res.ok) throw new Error(`Gemini API returned ${res.status}`);
+    const data: { models: { name: string }[] } = await res.json();
+    return data.models
+      .map((m) => m.name.replace("models/", ""))
+      .filter((n) => n.startsWith("gemini"))
+      .sort();
+  }
+
+  // OpenAI-compatible
+  if (config.apiKey) headers["Authorization"] = `Bearer ${config.apiKey}`;
+  const res = await fetch(`${config.baseUrl}/models`, { headers });
+  if (!res.ok) throw new Error(`Models API returned ${res.status}`);
+  const data: { data: { id: string }[] } = await res.json();
+  return data.data.map((m) => m.id).sort();
 }

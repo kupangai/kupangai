@@ -1,6 +1,7 @@
 <script lang="ts">
   import { type ProviderConfig, PROVIDER_PRESETS } from "~/lib/ai/types";
   import { settingsStorage } from "~/lib/storage/settings";
+  import { sendMessage } from "~/lib/messaging";
 
   let config: ProviderConfig = $state({
     type: "openai-compatible",
@@ -11,6 +12,9 @@
   let testing = $state(false);
   let testResult: { ok: boolean; message: string } | null = $state(null);
   let saving = $state(false);
+  let availableModels = $state<string[]>([]);
+  let fetchingModels = $state(false);
+  let modelError = $state("");
 
   const presets = PROVIDER_PRESETS;
 
@@ -21,6 +25,25 @@
       config.baseUrl = preset.defaultBaseUrl;
       config.model = preset.defaultModel;
     }
+    availableModels = [];
+    modelError = "";
+  }
+
+  async function fetchModels() {
+    if (!config.baseUrl) return;
+    fetchingModels = true;
+    modelError = "";
+    availableModels = [];
+    const res = await sendMessage({ type: "list-models", config });
+    if (res.ok && "data" in res) {
+      availableModels = (res.data as { models: string[] }).models;
+      if (availableModels.length === 0) {
+        modelError = "No models found on this server";
+      }
+    } else {
+      modelError = "error" in res ? (res.error as string) : "Failed to fetch models";
+    }
+    fetchingModels = false;
   }
 
   async function loadSettings() {
@@ -120,13 +143,40 @@
     <label for="model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       Model
     </label>
-    <input
-      id="model"
-      type="text"
-      bind:value={config.model}
-      placeholder="gpt-4o"
-      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-    />
+    <div class="flex gap-2">
+      {#if availableModels.length > 0}
+        <select
+          id="model"
+          bind:value={config.model}
+          class="flex-1 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+        >
+          {#each availableModels as m}
+            <option value={m}>{m}</option>
+          {/each}
+        </select>
+      {:else}
+        <input
+          id="model"
+          type="text"
+          bind:value={config.model}
+          placeholder="gpt-4o"
+          class="flex-1 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+        />
+      {/if}
+      <button
+        onclick={fetchModels}
+        disabled={fetchingModels || !config.baseUrl}
+        class="px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+        title="Fetch available models from server"
+      >
+        {fetchingModels ? "..." : "Fetch"}
+      </button>
+    </div>
+    {#if modelError}
+      <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">{modelError}</p>
+    {:else if availableModels.length > 0}
+      <p class="mt-1 text-xs text-green-600 dark:text-green-400">{availableModels.length} models available</p>
+    {/if}
   </div>
 
   <div class="flex gap-3 pt-2">
