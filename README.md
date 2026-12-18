@@ -149,4 +149,4 @@ This builds zips for both browsers and creates a GitHub Release with the artifac
 
 ## License
 
-<!-- TODO: Choose a license -->
+[AGPL-3.0](LICENSE)
