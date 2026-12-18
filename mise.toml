@@ -1,0 +1,50 @@
+[tools]
+node = "22"
+
+[tasks.dev]
+description = "Start WXT dev mode (Chrome)"
+run = "npx wxt"
+
+[tasks."dev:firefox"]
+description = "Start WXT dev mode (Firefox)"
+run = "npx wxt --browser firefox"
+
+[tasks.build]
+description = "Production build for Chrome"
+run = "npx wxt build"
+
+[tasks."build:firefox"]
+description = "Production build for Firefox"
+run = "npx wxt build --browser firefox"
+
+[tasks."build:all"]
+description = "Production build for all browsers"
+depends = ["build", "build:firefox"]
+
+[tasks.zip]
+description = "Build and zip for Chrome"
+run = "npx wxt zip"
+
+[tasks."zip:firefox"]
+description = "Build and zip for Firefox"
+run = "npx wxt zip --browser firefox"
+
+[tasks."zip:all"]
+description = "Build and zip for all browsers"
+depends = ["zip", "zip:firefox"]
+
+[tasks.check]
+description = "Run Svelte type checking"
+run = "npx svelte-check --tsconfig ./tsconfig.json"
+
+[tasks.test]
+description = "Run tests"
+run = "npx vitest run"
+
+[tasks."test:watch"]
+description = "Run tests in watch mode"
+run = "npx vitest"
+
+[tasks.install]
+description = "Install dependencies"
+run = "npm install"
