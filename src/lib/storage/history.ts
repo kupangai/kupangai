@@ -40,7 +40,7 @@ export const historyStorage = {
       return { ok: false, message: "Nothing to undo" };
     }
 
-    const entry = entries[0];
+    const entry = entries[0]!;
     try {
       switch (entry.type) {
         case "move":

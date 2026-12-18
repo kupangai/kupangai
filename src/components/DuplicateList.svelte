@@ -1,4 +1,5 @@
 <script lang="ts">
+  // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
 
   interface DuplicateBookmark {

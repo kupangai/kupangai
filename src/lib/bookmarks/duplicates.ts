@@ -103,7 +103,7 @@ export function findDuplicates(bookmarks: FlatBookmark[]): DuplicateGroup[] {
 
   for (const [pathKey, dupes] of pathMap) {
     if (dupes.length > 1) {
-      const normalized = normalizeUrl(dupes[0].url);
+      const normalized = normalizeUrl(dupes[0]!.url);
       if (!exactNormalized.has(normalized)) {
         groups.push({
           normalizedUrl: pathKey,
@@ -132,7 +132,7 @@ export function findDuplicates(bookmarks: FlatBookmark[]): DuplicateGroup[] {
       const urls = new Set(dupes.map((b) => normalizeUrl(b.url)));
       if (urls.size > 1) {
         groups.push({
-          normalizedUrl: dupes[0].title,
+          normalizedUrl: dupes[0]!.title,
           bookmarks: dupes,
           type: "title",
         });

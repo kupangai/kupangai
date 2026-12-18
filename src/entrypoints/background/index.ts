@@ -56,7 +56,7 @@ export default defineBackground(() => {
 });
 
 async function autoOrganizeBookmark(
-  bookmark: browser.Bookmarks.BookmarkTreeNode,
+  bookmark: Browser.bookmarks.BookmarkTreeNode,
 ) {
   if (!bookmark.url) return;
 
@@ -130,14 +130,14 @@ async function runPeriodicHealthCheck() {
 }
 
 function findEmptyFolders(
-  nodes: browser.Bookmarks.BookmarkTreeNode[],
-): browser.Bookmarks.BookmarkTreeNode[] {
-  const empties: browser.Bookmarks.BookmarkTreeNode[] = [];
+  nodes: Browser.bookmarks.BookmarkTreeNode[],
+): Browser.bookmarks.BookmarkTreeNode[] {
+  const empties: Browser.bookmarks.BookmarkTreeNode[] = [];
   for (const node of nodes) {
     if (!node.url && node.children) {
       empties.push(...findEmptyFolders(node.children));
       const hasContent = node.children.some(
-        (c) => c.url || (c.children && c.children.length > 0),
+        (c: Browser.bookmarks.BookmarkTreeNode) => c.url || (c.children && c.children.length > 0),
       );
       if (!hasContent && !ROOT_FOLDER_IDS.has(node.id)) {
         empties.push(node);
@@ -266,6 +266,7 @@ async function handleMessage(
         for (const s of message.suggestions) {
           try {
             const [bm] = await browser.bookmarks.get(s.bookmarkId);
+            if (!bm) continue;
             const originalParentId = bm.parentId ?? "1";
             const originalIndex = bm.index;
 
@@ -401,6 +402,7 @@ async function handleMessage(
         for (const id of message.ids) {
           try {
             const [bm] = await browser.bookmarks.get(id);
+            if (!bm) continue;
             await browser.bookmarks.remove(id);
             await historyStorage.push({
               type: "delete",

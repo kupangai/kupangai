@@ -62,7 +62,7 @@
       >
         <input
           type="checkbox"
-          bind:checked={items[i].selected}
+          bind:checked={items[i]!.selected}
           class="mt-0.5 rounded border-gray-300 dark:border-gray-600 text-indigo-600"
         />
         <div class="min-w-0 flex-1">

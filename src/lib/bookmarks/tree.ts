@@ -14,12 +14,12 @@ export interface FolderNode {
   children: FolderNode[];
 }
 
-export async function getFullTree(): Promise<browser.Bookmarks.BookmarkTreeNode[]> {
+export async function getFullTree(): Promise<Browser.bookmarks.BookmarkTreeNode[]> {
   return browser.bookmarks.getTree();
 }
 
 export function flattenBookmarks(
-  nodes: browser.Bookmarks.BookmarkTreeNode[],
+  nodes: Browser.bookmarks.BookmarkTreeNode[],
   parentPath = "",
 ): FlatBookmark[] {
   const result: FlatBookmark[] = [];
@@ -49,7 +49,7 @@ export function flattenBookmarks(
 }
 
 export function extractFolders(
-  nodes: browser.Bookmarks.BookmarkTreeNode[],
+  nodes: Browser.bookmarks.BookmarkTreeNode[],
   parentPath = "",
 ): FolderNode[] {
   const result: FolderNode[] = [];
