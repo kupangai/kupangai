@@ -26,7 +26,7 @@ A cross-browser extension that uses AI to organize, clean up, and maintain your 
 
 ### Prerequisites
 
-- [mise](https://mise.jdx.dev/) (or Node.js 22+)
+- [mise](https://mise.jdx.dev/) (or Node.js 24+)
 
 ### Install
 
