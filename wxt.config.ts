@@ -1,10 +1,14 @@
 import { defineConfig } from "wxt";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   srcDir: "src",
   modules: ["@wxt-dev/module-svelte"],
+  vite: () => ({
+    plugins: [tailwindcss()],
+  }),
   manifest: {
-    name: "Bookmarks AI Organizer",
+    name: "Kupangai",
     description:
       "AI-powered bookmark organizer that categorizes, detects broken links, finds duplicates, and auto-organizes your bookmarks",
     permissions: ["bookmarks", "storage", "alarms", "downloads"],
@@ -21,7 +25,7 @@ export default defineConfig({
           default: "Alt+Shift+B",
           mac: "Alt+Shift+B",
         },
-        description: "Open Bookmarks AI Organizer",
+        description: "Open Kupangai",
       },
     },
   },

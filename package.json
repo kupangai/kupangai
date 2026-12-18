@@ -1,5 +1,5 @@
 {
-  "name": "bookmarks-ai-organizer",
+  "name": "kupangai",
   "description": "AI-powered browser extension that organizes, cleans up, and maintains your bookmarks",
   "private": true,
   "version": "0.1.0",
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.0",
     "@wxt-dev/module-svelte": "^2.0.0",
     "svelte-check": "^4.0.0",

@@ -1,4 +1,7 @@
-# Bookmarks AI Organizer
+# Kupangai
+
+> *Kupanga* (Swahili) — to organize, classify, put in order.
+> **Kupangai** blends this with *AI*: intelligent bookmark organization.
 
 A cross-browser extension that uses AI to organize, clean up, and maintain your native browser bookmarks. Works with remote AI providers (OpenAI, Anthropic, Google Gemini) and local inference servers (Ollama, LocalAI, LM Studio, vLLM).
 
@@ -9,9 +12,18 @@ A cross-browser extension that uses AI to organize, clean up, and maintain your 
 - **Broken link detection** — Checks all bookmarks for dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
 - **Duplicate detection** — Finds exact URL duplicates, near-duplicates (same page, different tracking params), and title-based matches.
 - **Virtual tags** — Tag bookmarks for cross-folder organization without changing the native bookmark tree.
+- **AI-generated tags** — Automatically generate relevant tags for your bookmarks using AI, with a 50-tag cap.
+- **Bookmark notes** — AI-generated descriptions for your bookmarks, editable inline.
 - **Periodic health checks** — Scheduled background checks to keep your collection healthy.
+- **Undo & action history** — Revert AI-suggested moves with one click. Full action history log.
+- **Empty folder cleanup** — Scan and remove empty bookmark folders left behind after reorganization.
+- **Quick search** — Instant search overlay across all bookmarks.
+- **Export reports** — Export health check and duplicate reports as CSV or JSON.
+- **Dark mode** — Follows your system preference.
 - **Multi-provider AI** — Bring your own key. Supports any OpenAI-compatible endpoint (OpenAI, Ollama, LocalAI, LM Studio, Groq, OpenRouter, vLLM), Anthropic (Claude), and Google Gemini natively.
+- **Dynamic model picker** — Fetches available models from your server for easy selection.
 - **Privacy-first** — All data stays in your browser. API keys stored locally, never synced.
+- **Keyboard shortcut** — `Alt+Shift+B` to open the popup.
 
 ## Supported Browsers
 
@@ -19,6 +31,7 @@ A cross-browser extension that uses AI to organize, clean up, and maintain your 
 |---------|----------|--------|
 | Chrome  | V3       | Supported |
 | Edge    | V3       | Supported |
+| Vivaldi | V3       | Supported |
 | Firefox | V2       | Supported |
 | Safari  | —        | Not yet   |
 
@@ -26,48 +39,80 @@ A cross-browser extension that uses AI to organize, clean up, and maintain your 
 
 ### Prerequisites
 
-- [mise](https://mise.jdx.dev/) (or Node.js 24+)
+- [mise](https://mise.jdx.dev/) (recommended) or [Node.js](https://nodejs.org/) 24+
 
 ### Install
 
 ```sh
-git clone https://github.com/<your-username>/bookmarks-ai-organizer.git
-cd bookmarks-ai-organizer
-mise install   # installs Node via mise
+git clone https://github.com/<your-username>/kupangai.git
+cd kupangai
+```
+
+**With mise:**
+
+```sh
+mise install   # installs Node 24
+npm install
+```
+
+**Without mise:**
+
+```sh
+# Make sure Node.js 24+ is installed, then:
 npm install
 ```
 
 ### Development
+
+**With mise:**
 
 ```sh
 mise run dev            # Chrome with HMR
 mise run dev:firefox    # Firefox with HMR
 ```
 
+**Without mise:**
+
+```sh
+npm run dev             # Chrome with HMR
+npm run dev:firefox     # Firefox with HMR
+```
+
 Then load the extension in your browser:
 
-- **Chrome/Edge**: Go to `chrome://extensions`, enable Developer mode, click "Load unpacked", select `.output/chrome-mv3/`
+- **Chrome/Edge/Vivaldi**: Go to `chrome://extensions`, enable Developer mode, click "Load unpacked", select `.output/chrome-mv3/`
 - **Firefox**: Go to `about:debugging#/runtime/this-firefox`, click "Load Temporary Add-on", select any file in `.output/firefox-mv2/`
 
 ### Build
+
+**With mise:**
 
 ```sh
 mise run build:all      # production build for all browsers
 mise run zip:all        # build + zip for distribution
 ```
 
+**Without mise:**
+
+```sh
+npm run build           # production build for Chrome
+npm run build:firefox   # production build for Firefox
+npm run zip             # build + zip for Chrome
+npm run zip:firefox     # build + zip for Firefox
+```
+
 ### Type Check & Test
 
 ```sh
-mise run check          # Svelte type checking
-mise run test           # run tests
+npm run check           # Svelte type checking
+npm run test            # run tests
 ```
 
 ## Configuration
 
 After installing the extension, click the extension icon and open **Settings** (gear icon):
 
-1. **AI Provider** — Select your provider type, enter the base URL and API key, choose a model, and hit "Test Connection".
+1. **AI Provider** — Select your provider type, enter the base URL and API key, choose a model (or fetch the list from your server), and hit "Test Connection".
 2. **Organization** — Toggle auto-organize, allow/disallow new folder creation, set batch size.
 3. **Health Checks** — Enable periodic checks and set the interval.
 

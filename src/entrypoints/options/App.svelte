@@ -44,130 +44,185 @@
   loadSettings();
 </script>
 
-<div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-  <div class="max-w-2xl mx-auto py-8 px-4">
-    <header class="mb-8">
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-        Bookmarks AI Organizer
-      </h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Settings</p>
+<div class="min-h-screen bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+  <div class="max-w-2xl mx-auto py-10 px-6">
+    <!-- Header -->
+    <header class="mb-10 flex items-center gap-4">
+      <div class="flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600 shadow-lg shadow-indigo-500/20">
+        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold">Kupangai</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">Settings</p>
+      </div>
     </header>
 
     {#if settingsSaved}
       <div
-        class="mb-4 p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-md text-sm text-green-800 dark:text-green-300 transition-opacity"
+        class="mb-6 flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg text-sm text-green-700 dark:text-green-300"
       >
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
         Settings saved!
       </div>
     {/if}
 
-    <div class="space-y-8">
-      <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">AI Provider</h2>
-        <ProviderForm />
+    <div class="space-y-6">
+      <!-- AI Provider -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-violet-100 dark:bg-violet-900/40">
+            <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-semibold">AI Provider</h2>
+        </div>
+        <div class="p-6">
+          <ProviderForm />
+        </div>
       </section>
 
-      <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Organization</h2>
-        <div class="space-y-4">
-          <label class="flex items-center gap-3">
+      <!-- Organization -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40">
+            <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-semibold">Organization</h2>
+        </div>
+        <div class="p-6 space-y-5">
+          <label class="flex items-start gap-3 cursor-pointer group">
             <input
               type="checkbox"
               bind:checked={orgSettings.autoOrganize}
               onchange={saveOrgSettings}
-              class="rounded border-gray-300 dark:border-gray-600 text-indigo-600"
+              class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Auto-organize new bookmarks</span>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Auto-organize new bookmarks</span>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 Automatically categorize bookmarks when you add them
               </p>
             </div>
           </label>
-          <label class="flex items-center gap-3">
+
+          <div class="border-t border-gray-100 dark:border-gray-800"></div>
+
+          <label class="flex items-start gap-3 cursor-pointer group">
             <input
               type="checkbox"
               bind:checked={orgSettings.allowNewFolders}
               onchange={saveOrgSettings}
-              class="rounded border-gray-300 dark:border-gray-600 text-indigo-600"
+              class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Allow creating new folders</span>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Allow creating new folders</span>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 Let AI create new folders if no existing one fits
               </p>
             </div>
           </label>
+
+          <div class="border-t border-gray-100 dark:border-gray-800"></div>
+
           <div>
-            <label for="batch-size" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Batch size (bookmarks per AI request)
+            <label for="batch-size" class="block text-sm font-medium mb-1.5">
+              Batch size
             </label>
-            <input
-              id="batch-size"
-              type="number"
-              min="10"
-              max="100"
-              bind:value={orgSettings.batchSize}
-              onchange={saveOrgSettings}
-              class="w-24 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-            />
+            <div class="flex items-center gap-3">
+              <input
+                id="batch-size"
+                type="number"
+                min="10"
+                max="100"
+                bind:value={orgSettings.batchSize}
+                onchange={saveOrgSettings}
+                class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              />
+              <span class="text-xs text-gray-500 dark:text-gray-400">bookmarks per AI request</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Health Checks</h2>
-        <div class="space-y-4">
-          <label class="flex items-center gap-3">
+      <!-- Health Checks -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40">
+            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-semibold">Health Checks</h2>
+        </div>
+        <div class="p-6 space-y-5">
+          <label class="flex items-start gap-3 cursor-pointer group">
             <input
               type="checkbox"
               bind:checked={healthSettings.periodicChecks}
               onchange={saveHealthSettings}
-              class="rounded border-gray-300 dark:border-gray-600 text-indigo-600"
+              class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Periodic link checking</span>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Periodic link checking</span>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 Automatically check for broken bookmarks on a schedule
               </p>
             </div>
           </label>
+
           {#if healthSettings.periodicChecks}
+            <div class="border-t border-gray-100 dark:border-gray-800"></div>
             <div>
-              <label for="check-interval" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Check interval (hours)
+              <label for="check-interval" class="block text-sm font-medium mb-1.5">
+                Check interval
               </label>
-              <input
-                id="check-interval"
-                type="number"
-                min="1"
-                max="720"
-                bind:value={healthSettings.checkIntervalHours}
-                onchange={saveHealthSettings}
-                class="w-24 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
+              <div class="flex items-center gap-3">
+                <input
+                  id="check-interval"
+                  type="number"
+                  min="1"
+                  max="720"
+                  bind:value={healthSettings.checkIntervalHours}
+                  onchange={saveHealthSettings}
+                  class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                />
+                <span class="text-xs text-gray-500 dark:text-gray-400">hours between checks</span>
+              </div>
             </div>
           {/if}
+
+          <div class="border-t border-gray-100 dark:border-gray-800"></div>
+
           <div>
-            <label for="timeout" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Request timeout (ms)
+            <label for="timeout" class="block text-sm font-medium mb-1.5">
+              Request timeout
             </label>
-            <input
-              id="timeout"
-              type="number"
-              min="1000"
-              max="30000"
-              step="1000"
-              bind:value={healthSettings.timeoutMs}
-              onchange={saveHealthSettings}
-              class="w-28 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-            />
+            <div class="flex items-center gap-3">
+              <input
+                id="timeout"
+                type="number"
+                min="1000"
+                max="30000"
+                step="1000"
+                bind:value={healthSettings.timeoutMs}
+                onchange={saveHealthSettings}
+                class="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              />
+              <span class="text-xs text-gray-500 dark:text-gray-400">milliseconds</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <footer class="text-center text-xs text-gray-400 dark:text-gray-500 py-4">
-        Bookmarks AI Organizer v0.1.0
+      <footer class="text-center text-xs text-gray-400 dark:text-gray-600 py-6">
+        Kupangai v0.1.0
       </footer>
     </div>
   </div>
