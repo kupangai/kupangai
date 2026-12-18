@@ -19,10 +19,19 @@ import { healthCheckSettingsStorage } from "~/lib/storage/settings";
 import { historyStorage } from "~/lib/storage/history";
 import { notesStorage } from "~/lib/storage/notes";
 import { tagStorage } from "~/lib/storage/tags";
+import {
+  getLicense,
+  setLicense,
+  clearLicense,
+  isPremiumActive,
+  validateLicenseKey,
+  revalidateIfNeeded,
+} from "~/lib/license";
 import type { MessageRequest } from "~/lib/messaging";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
 const ROOT_FOLDER_IDS = new Set(["0", "1", "2", "3", "toolbar_____", "menu________", "unfiled_____", "mobile______"]);
+const PREMIUM_REQUIRED = { ok: false, error: "This feature requires a Kupangai Pro license. Go to Settings to activate." } as const;
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
@@ -43,6 +52,7 @@ export default defineBackground(() => {
   });
 
   setupPeriodicHealthCheck();
+  revalidateIfNeeded(__POLAR_ORG_ID__);
 });
 
 async function autoOrganizeBookmark(
@@ -52,6 +62,8 @@ async function autoOrganizeBookmark(
 
   const orgSettings = await organizationSettingsStorage.get();
   if (!orgSettings.autoOrganize) return;
+
+  if (!(await isPremiumActive())) return;
 
   const config = await settingsStorage.get();
   if (!config) return;
@@ -89,7 +101,7 @@ async function autoOrganizeBookmark(
 
 async function setupPeriodicHealthCheck() {
   const settings = await healthCheckSettingsStorage.get();
-  if (settings.periodicChecks) {
+  if (settings.periodicChecks && (await isPremiumActive())) {
     browser.alarms.create(HEALTH_CHECK_ALARM, {
       periodInMinutes: settings.checkIntervalHours * 60,
     });
@@ -177,6 +189,9 @@ async function handleMessage(
     }
 
     case "organize-bookmarks": {
+      if (message.mode === "all" && !(await isPremiumActive())) {
+        return { ...PREMIUM_REQUIRED };
+      }
       const config = await settingsStorage.get();
       if (!config) {
         return { ok: false, error: "No AI provider configured. Go to Settings first." };
@@ -479,6 +494,7 @@ async function handleMessage(
     }
 
     case "generate-notes": {
+      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
       const config = await settingsStorage.get();
       if (!config) {
         return { ok: false, error: "No AI provider configured" };
@@ -551,6 +567,7 @@ async function handleMessage(
     }
 
     case "export-health": {
+      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
@@ -587,6 +604,7 @@ async function handleMessage(
     }
 
     case "export-duplicates": {
+      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
@@ -620,6 +638,7 @@ async function handleMessage(
     }
 
     case "generate-tags": {
+      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
       const config = await settingsStorage.get();
       if (!config) {
         return { ok: false, error: "No AI provider configured" };
@@ -686,6 +705,37 @@ async function handleMessage(
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Failed to fetch models" };
       }
+    }
+
+    case "validate-license": {
+      const result = await validateLicenseKey(message.key, __POLAR_ORG_ID__);
+      if (result.valid) {
+        await setLicense({
+          key: message.key,
+          status: "active",
+          validatedAt: Date.now(),
+        });
+        return { ok: true, message: "License activated!" };
+      }
+      return { ok: false, error: result.error ?? "Invalid license key" };
+    }
+
+    case "get-license-status": {
+      const license = await getLicense();
+      return {
+        ok: true,
+        data: {
+          active: license?.status === "active",
+          key: license?.key
+            ? `${license.key.slice(0, 8)}..${license.key.slice(-4)}`
+            : null,
+        },
+      };
+    }
+
+    case "clear-license": {
+      await clearLicense();
+      return { ok: true, message: "License removed" };
     }
 
     default:

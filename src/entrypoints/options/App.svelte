@@ -6,6 +6,7 @@
     type OrganizationSettings,
     type HealthCheckSettings,
   } from "~/lib/storage/settings";
+  import { sendMessage } from "~/lib/messaging";
 
   let orgSettings: OrganizationSettings = $state({
     autoOrganize: false,
@@ -21,9 +22,55 @@
 
   let settingsSaved = $state(false);
 
+  // License state
+  let licenseKey = $state("");
+  let licenseActive = $state(false);
+  let licenseMasked = $state<string | null>(null);
+  let licenseLoading = $state(false);
+  let licenseMessage = $state("");
+  let licenseError = $state(false);
+
   async function loadSettings() {
     orgSettings = await organizationSettingsStorage.get();
     healthSettings = await healthCheckSettingsStorage.get();
+    await loadLicenseStatus();
+  }
+
+  async function loadLicenseStatus() {
+    const res = await sendMessage({ type: "get-license-status" });
+    if (res.ok && "data" in res) {
+      const data = res.data as { active: boolean; key: string | null };
+      licenseActive = data.active;
+      licenseMasked = data.key;
+    }
+  }
+
+  async function activateLicense() {
+    if (!licenseKey.trim()) return;
+    licenseLoading = true;
+    licenseMessage = "";
+    licenseError = false;
+    const res = await sendMessage({ type: "validate-license", key: licenseKey.trim() });
+    if (res.ok) {
+      licenseMessage = "message" in res ? (res.message as string) : "License activated!";
+      licenseError = false;
+      licenseKey = "";
+      await loadLicenseStatus();
+    } else {
+      licenseMessage = "error" in res ? (res.error as string) : "Activation failed";
+      licenseError = true;
+    }
+    licenseLoading = false;
+    setTimeout(() => (licenseMessage = ""), 5000);
+  }
+
+  async function removeLicense() {
+    await sendMessage({ type: "clear-license" });
+    licenseActive = false;
+    licenseMasked = null;
+    licenseMessage = "License removed";
+    licenseError = false;
+    setTimeout(() => (licenseMessage = ""), 3000);
   }
 
   async function saveOrgSettings() {
@@ -218,6 +265,76 @@
               <span class="text-xs text-gray-500 dark:text-gray-400">milliseconds</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- License -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40">
+            <svg class="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-semibold">Kupangai Pro</h2>
+            {#if licenseActive}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                Active
+              </span>
+            {/if}
+          </div>
+        </div>
+        <div class="p-6 space-y-4">
+          {#if licenseActive}
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium">License key</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">{licenseMasked}</p>
+              </div>
+              <button
+                onclick={removeLicense}
+                class="px-3 py-1.5 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+              >
+                Remove
+              </button>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              All premium features are unlocked: auto-organize, AI tags, AI notes, scheduled health checks, and exports.
+            </p>
+          {:else}
+            <p class="text-sm text-gray-600 dark:text-gray-400">
+              Unlock premium features: auto-organize, AI-generated tags &amp; notes, scheduled health checks, full re-organization, and CSV/JSON exports.
+            </p>
+            <div class="flex gap-2">
+              <input
+                type="text"
+                bind:value={licenseKey}
+                placeholder="Enter your license key"
+                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-mono"
+              />
+              <button
+                onclick={activateLicense}
+                disabled={licenseLoading || !licenseKey.trim()}
+                class="px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              >
+                {licenseLoading ? "Validating..." : "Activate"}
+              </button>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              Get a license at <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 underline">kupang.ai</a>
+            </p>
+          {/if}
+          {#if licenseMessage}
+            <p class="text-xs p-2 rounded {licenseError
+              ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30'
+              : 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30'}">
+              {licenseMessage}
+            </p>
+          {/if}
         </div>
       </section>
 

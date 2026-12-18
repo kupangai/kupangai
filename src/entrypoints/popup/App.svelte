@@ -10,6 +10,17 @@
   type Tab = "dashboard" | "organize" | "health" | "duplicates" | "notes" | "tags";
   let activeTab: Tab = $state("dashboard");
 
+  // License
+  let isPro = $state(false);
+  const premiumTabs: Tab[] = ["notes", "tags"];
+
+  async function loadLicenseStatus() {
+    const res = await sendMessage({ type: "get-license-status" });
+    if (res.ok && "data" in res) {
+      isPro = (res.data as { active: boolean }).active;
+    }
+  }
+
   // Search
   let searchOpen = $state(false);
 
@@ -126,6 +137,7 @@
   }
 
   loadDashboard();
+  loadLicenseStatus();
 </script>
 
 <div class="w-[420px] min-h-[520px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
@@ -184,6 +196,9 @@
           onclick={() => (activeTab = tab.id)}
         >
           {tab.label}
+          {#if !isPro && premiumTabs.includes(tab.id)}
+            <span class="ml-0.5 text-[9px] font-bold text-amber-500 dark:text-amber-400">PRO</span>
+          {/if}
         </button>
       {/each}
     </nav>
@@ -258,10 +273,11 @@
                 Organize Uncategorized
               </button>
               <button
-                onclick={() => organize("all")}
-                class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                onclick={() => isPro ? organize("all") : browser.runtime.openOptionsPage()}
+                class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 {!isPro ? 'opacity-75' : ''}"
               >
                 Re-organize All Bookmarks
+                {#if !isPro}<span class="ml-1 text-[10px] font-bold text-amber-500 dark:text-amber-400">PRO</span>{/if}
               </button>
             </div>
             {#if orgError}

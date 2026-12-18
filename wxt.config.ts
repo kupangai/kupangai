@@ -6,6 +6,9 @@ export default defineConfig({
   modules: ["@wxt-dev/module-svelte"],
   vite: () => ({
     plugins: [tailwindcss()],
+    define: {
+      __POLAR_ORG_ID__: JSON.stringify(process.env.POLAR_ORG_ID ?? ""),
+    },
   }),
   manifest: {
     name: "Kupangai",

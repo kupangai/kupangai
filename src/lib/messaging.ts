@@ -21,7 +21,10 @@ export type MessageRequest =
   | { type: "export-health"; format: "json" | "csv" }
   | { type: "export-duplicates"; format: "json" | "csv" }
   | { type: "list-models"; config: ProviderConfig }
-  | { type: "generate-tags"; bookmarkIds: string[] };
+  | { type: "generate-tags"; bookmarkIds: string[] }
+  | { type: "validate-license"; key: string }
+  | { type: "get-license-status" }
+  | { type: "clear-license" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }
