@@ -44,12 +44,12 @@
 
 <div class="space-y-3">
   <div class="flex items-center justify-between">
-    <p class="text-sm text-gray-600">
+    <p class="text-sm text-gray-600 dark:text-gray-400">
       {selectedCount} of {items.length} bookmarks selected to move
     </p>
     <button
       onclick={toggleAll}
-      class="text-xs text-indigo-600 hover:text-indigo-800"
+      class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
     >
       {selectAll ? "Deselect All" : "Select All"}
     </button>
@@ -58,28 +58,26 @@
   <div class="max-h-[320px] overflow-y-auto space-y-1">
     {#each items as item, i}
       <label
-        class="flex items-start gap-2 p-2 rounded hover:bg-gray-50 cursor-pointer"
+        class="flex items-start gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
       >
         <input
           type="checkbox"
           bind:checked={items[i].selected}
-          class="mt-0.5 rounded border-gray-300 text-indigo-600"
+          class="mt-0.5 rounded border-gray-300 dark:border-gray-600 text-indigo-600"
         />
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-gray-900 truncate">
+          <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
             {item.bookmarkTitle}
           </p>
-          <p class="text-xs text-gray-400 truncate">{item.bookmarkUrl}</p>
-          <p class="text-xs text-gray-500 mt-0.5">
-            <span class="text-gray-400">{item.currentFolder}</span>
+          <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{item.bookmarkUrl}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            <span class="text-gray-400 dark:text-gray-500">{item.currentFolder}</span>
             <span class="mx-1">→</span>
-            <span class="font-medium text-indigo-600">
+            <span class="font-medium text-indigo-600 dark:text-indigo-400">
               {item.targetFolder}
             </span>
             {#if item.isNewFolder}
-              <span
-                class="ml-1 inline-block px-1 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px]"
-              >
+              <span class="ml-1 inline-block px-1 py-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded text-[10px]">
                 new folder
               </span>
             {/if}
@@ -89,7 +87,7 @@
     {/each}
   </div>
 
-  <div class="flex gap-2 pt-2 border-t border-gray-200">
+  <div class="flex gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">
     <button
       onclick={apply}
       disabled={selectedCount === 0}
@@ -99,7 +97,7 @@
     </button>
     <button
       onclick={oncancel}
-      class="px-3 py-2 text-sm font-medium rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+      class="px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
     >
       Cancel
     </button>

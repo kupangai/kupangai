@@ -63,20 +63,20 @@
 
 <div class="space-y-4">
   <div>
-    <label for="provider-type" class="block text-sm font-medium text-gray-700 mb-1">
+    <label for="provider-type" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       Provider
     </label>
     <select
       id="provider-type"
       bind:value={config.type}
       onchange={() => applyPreset(config.type)}
-      class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
     >
       {#each presets as preset}
         <option value={preset.type}>{preset.label}</option>
       {/each}
     </select>
-    <p class="mt-1 text-xs text-gray-500">
+    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
       {#if config.type === "openai-compatible"}
         Works with OpenAI, Ollama, LocalAI, LM Studio, vLLM, Groq, OpenRouter, and more.
       {:else if config.type === "anthropic"}
@@ -88,7 +88,7 @@
   </div>
 
   <div>
-    <label for="base-url" class="block text-sm font-medium text-gray-700 mb-1">
+    <label for="base-url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       Base URL
     </label>
     <input
@@ -96,12 +96,12 @@
       type="url"
       bind:value={config.baseUrl}
       placeholder="https://api.openai.com/v1"
-      class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
     />
   </div>
 
   <div>
-    <label for="api-key" class="block text-sm font-medium text-gray-700 mb-1">
+    <label for="api-key" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       API Key
     </label>
     <input
@@ -109,15 +109,15 @@
       type="password"
       bind:value={config.apiKey}
       placeholder="sk-..."
-      class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
     />
-    <p class="mt-1 text-xs text-gray-500">
+    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
       Stored locally in your browser. Leave empty for local providers that don't require a key.
     </p>
   </div>
 
   <div>
-    <label for="model" class="block text-sm font-medium text-gray-700 mb-1">
+    <label for="model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       Model
     </label>
     <input
@@ -125,7 +125,7 @@
       type="text"
       bind:value={config.model}
       placeholder="gpt-4o"
-      class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
     />
   </div>
 
@@ -133,7 +133,7 @@
     <button
       onclick={testConnection}
       disabled={testing || !config.baseUrl || !config.model}
-      class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+      class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {testing ? "Testing..." : "Test Connection"}
     </button>
@@ -149,8 +149,8 @@
   {#if testResult}
     <div
       class="p-3 rounded-md text-sm {testResult.ok
-        ? 'bg-green-50 text-green-800 border border-green-200'
-        : 'bg-red-50 text-red-800 border border-red-200'}"
+        ? 'bg-green-50 dark:bg-green-900/30 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800'
+        : 'bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800'}"
     >
       {testResult.message}
     </div>
