@@ -6,6 +6,9 @@
   import NotesManager from "~/components/NotesManager.svelte";
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ProBadge from "~/components/ui/ProBadge.svelte";
+  import ProNotice from "~/components/ui/ProNotice.svelte";
+  import { isPro as proActive } from "~/lib/license-state.svelte";
   import { sendMessage } from "~/lib/messaging";
   import { t, currentLocale } from "~/lib/i18n/index.svelte";
   import { describeAction } from "~/lib/i18n/actions";
@@ -19,15 +22,8 @@
   let activeTab: Tab = $state("dashboard");
 
   // License
-  let isPro = $state(false);
+  let isPro = $derived(proActive());
   const premiumTabs: Tab[] = ["notes", "tags"];
-
-  async function loadLicenseStatus() {
-    const res = await sendMessage({ type: "get-license-status" });
-    if (res.ok && "data" in res) {
-      isPro = (res.data as { active: boolean }).active;
-    }
-  }
 
   // Search
   let searchOpen = $state(false);
@@ -218,7 +214,6 @@
   }
 
   loadDashboard();
-  loadLicenseStatus();
   loadOrganizeStatus();
   loadAllStatuses();
   loadLastAction();
@@ -308,7 +303,7 @@
         >
           {tab.label}
           {#if !isPro && premiumTabs.includes(tab.id)}
-            <span class="ml-0.5 text-[9px] font-bold text-amber-500 dark:text-amber-400">PRO</span>
+            <ProBadge />
           {/if}
         </button>
       {/each}
@@ -497,6 +492,10 @@
             </div>
           {/if}
 
+          {#if !isPro}
+            <ProNotice message={t("pro.notice.dashboard")} />
+          {/if}
+
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">
             {t("dashboard.configureBefore")}
             <button
@@ -523,12 +522,13 @@
                 {t("organize.uncategorized")}
               </button>
               <button
-                onclick={() => isPro ? organize("all") : browser.runtime.openOptionsPage()}
-                title={t("organize.reorganizeAllTitle")}
-                class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 {!isPro ? 'opacity-75' : ''}"
+                onclick={() => isPro && organize("all")}
+                aria-disabled={!isPro}
+                title={isPro ? t("organize.reorganizeAllTitle") : t("pro.requiredTitle")}
+                class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 {isPro ? 'hover:bg-gray-50 dark:hover:bg-gray-800' : 'opacity-50 cursor-not-allowed'}"
               >
                 {t("organize.reorganizeAll")}
-                {#if !isPro}<span class="ml-1 text-[10px] font-bold text-amber-500 dark:text-amber-400">PRO</span>{/if}
+                {#if !isPro}<ProBadge />{/if}
               </button>
             </div>
             {#if orgError}

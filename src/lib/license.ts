@@ -6,7 +6,8 @@ export interface LicenseInfo {
   validatedAt: number;
 }
 
-const LICENSE_KEY = "local:license";
+export const LICENSE_KEY = "local:license";
+export const SUPPORT_URL = "https://kupang.ai";
 const VALIDATION_URL =
   "https://api.polar.sh/v1/customer-portal/license-keys/validate";
 const REVALIDATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours

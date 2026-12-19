@@ -2,6 +2,8 @@
   import { tagStorage } from "~/lib/storage/tags";
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ProNotice from "~/components/ui/ProNotice.svelte";
+  import { isPro as proActive } from "~/lib/license-state.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import { tagsOp, type TagsOperation } from "~/lib/storage/operation";
 
@@ -68,6 +70,7 @@
     allTags = await tagStorage.getAllTags();
   }
 
+  let isPro = $derived(proActive());
   let confirmRegenerate = $state(false);
 
   async function generateTags() {
@@ -149,6 +152,9 @@
       {/if}
     </div>
   {:else}
+    {#if !isPro}
+      <ProNotice message={t("pro.notice.tags")} />
+    {/if}
     <div class="flex items-center justify-between">
       <p class="text-sm text-gray-600 dark:text-gray-400">
         {t("tags.intro")}
@@ -156,16 +162,19 @@
       {#if !isGenerating}
         <div class="flex shrink-0 gap-1">
           <button
-            onclick={() => (confirmRegenerate = true)}
+            onclick={() => isPro && (confirmRegenerate = true)}
             disabled={allTags.length === 0 || confirmRegenerate}
-            title={t("tags.regenerateTitle")}
-            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            aria-disabled={!isPro}
+            title={isPro ? t("tags.regenerateTitle") : t("pro.requiredTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 disabled:opacity-50 {isPro ? 'hover:bg-gray-50 dark:hover:bg-gray-800' : 'opacity-50 cursor-not-allowed'}"
           >
             {t("tags.regenerate")}
           </button>
           <button
-            onclick={generateTags}
-            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
+            onclick={() => isPro && generateTags()}
+            aria-disabled={!isPro}
+            title={isPro ? undefined : t("pro.requiredTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white {isPro ? 'hover:bg-indigo-700' : 'opacity-50 cursor-not-allowed'}"
           >
             {t("tags.generate")}
           </button>

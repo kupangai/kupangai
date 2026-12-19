@@ -2,6 +2,8 @@
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ProNotice from "~/components/ui/ProNotice.svelte";
+  import { isPro as proActive } from "~/lib/license-state.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import { notesOp, type NotesOperation } from "~/lib/storage/operation";
 
@@ -68,6 +70,7 @@
     viewState = "done";
   }
 
+  let isPro = $derived(proActive());
   let confirmRegenerate = $state(false);
 
   async function generateNotes() {
@@ -117,6 +120,9 @@
 </script>
 
 <div class="fill-root space-y-4">
+  {#if !isPro}
+    <ProNotice message={t("pro.notice.notes")} />
+  {/if}
   {#if viewState === "idle"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       {t("notes.intro")}
@@ -140,17 +146,20 @@
       {#if !isGenerating}
         <div class="flex gap-1">
           <button
-            onclick={() => (confirmRegenerate = true)}
+            onclick={() => isPro && (confirmRegenerate = true)}
             disabled={bookmarks.length === 0 || confirmRegenerate}
-            title={t("notes.regenerateTitle")}
-            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            aria-disabled={!isPro}
+            title={isPro ? t("notes.regenerateTitle") : t("pro.requiredTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 disabled:opacity-50 {isPro ? 'hover:bg-gray-50 dark:hover:bg-gray-800' : 'opacity-50 cursor-not-allowed'}"
           >
             {t("notes.regenerate")}
           </button>
           <button
-            onclick={generateNotes}
+            onclick={() => isPro && generateNotes()}
             disabled={withoutNotes.length === 0}
-            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+            aria-disabled={!isPro}
+            title={isPro ? undefined : t("pro.requiredTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white disabled:opacity-50 {isPro ? 'hover:bg-indigo-700' : 'opacity-50 cursor-not-allowed'}"
           >
             {t("notes.generate", { count: withoutNotes.length })}
           </button>

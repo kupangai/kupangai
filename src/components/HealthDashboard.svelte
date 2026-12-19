@@ -4,6 +4,8 @@
   import { t } from "~/lib/i18n/index.svelte";
   import { healthOp, type HealthOperation, type HealthItem } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ProBadge from "~/components/ui/ProBadge.svelte";
+  import { isPro as proActive } from "~/lib/license-state.svelte";
 
   interface PendingConfirm {
     message: string;
@@ -25,6 +27,7 @@
 
   let filter = $state<"all" | "broken" | "redirect" | "timeout" | "error">("all");
   let exporting = $state(false);
+  let isPro = $derived(proActive());
 
   const unwatch = healthOp.watch((v) => { op = v; });
 
@@ -246,17 +249,19 @@
       </div>
       <div class="flex gap-1">
         <button
-          onclick={() => exportReport("csv")}
+          onclick={() => isPro && exportReport("csv")}
           disabled={exporting}
-          class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title={t("health.exportCsv")}
-        >CSV</button>
+          aria-disabled={!isPro}
+          title={isPro ? t("health.exportCsv") : t("pro.requiredTitle")}
+          class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 {isPro ? 'hover:bg-gray-100 dark:hover:bg-gray-800' : 'opacity-50 cursor-not-allowed'} disabled:opacity-50"
+        >CSV{#if !isPro}<ProBadge />{/if}</button>
         <button
-          onclick={() => exportReport("json")}
+          onclick={() => isPro && exportReport("json")}
           disabled={exporting}
-          class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title={t("health.exportJson")}
-        >JSON</button>
+          aria-disabled={!isPro}
+          title={isPro ? t("health.exportJson") : t("pro.requiredTitle")}
+          class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 {isPro ? 'hover:bg-gray-100 dark:hover:bg-gray-800' : 'opacity-50 cursor-not-allowed'} disabled:opacity-50"
+        >JSON{#if !isPro}<ProBadge />{/if}</button>
       </div>
     </div>
 

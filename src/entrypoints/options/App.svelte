@@ -1,5 +1,7 @@
 <script lang="ts">
   import ProviderForm from "~/components/ProviderForm.svelte";
+  import ProBadge from "~/components/ui/ProBadge.svelte";
+  import SupportButton from "~/components/ui/SupportButton.svelte";
   import {
     organizationSettingsStorage,
     healthCheckSettingsStorage,
@@ -164,15 +166,16 @@
           <h2 class="text-base font-semibold">{t("options.organization")}</h2>
         </div>
         <div class="p-6 space-y-5">
-          <label class="flex items-start gap-3 cursor-pointer group">
+          <label class="flex items-start gap-3 group {licenseActive ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}" title={licenseActive ? undefined : t("pro.requiredTitle")}>
             <input
               type="checkbox"
               bind:checked={orgSettings.autoOrganize}
+              disabled={!licenseActive}
               onchange={saveOrgSettings}
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.autoOrganize")}</span>
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.autoOrganize")}</span>{#if !licenseActive}<ProBadge />{/if}
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {t("options.autoOrganizeDesc")}
               </p>
@@ -229,15 +232,16 @@
           <h2 class="text-base font-semibold">{t("options.healthChecks")}</h2>
         </div>
         <div class="p-6 space-y-5">
-          <label class="flex items-start gap-3 cursor-pointer group">
+          <label class="flex items-start gap-3 group {licenseActive ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}" title={licenseActive ? undefined : t("pro.requiredTitle")}>
             <input
               type="checkbox"
               bind:checked={healthSettings.periodicChecks}
+              disabled={!licenseActive}
               onchange={saveHealthSettings}
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.periodic")}</span>
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.periodic")}</span>{#if !licenseActive}<ProBadge />{/if}
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {t("options.periodicDesc")}
               </p>
@@ -343,6 +347,9 @@
               >
                 {licenseLoading ? t("license.validating") : t("license.activate")}
               </button>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <SupportButton />
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">
               {t("license.getAt")} <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 underline">kupang.ai</a>
