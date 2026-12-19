@@ -10,23 +10,36 @@ A cross-browser extension that uses AI to organize, clean up, and maintain your 
 
 ## Features
 
-- **AI-powered organization** — Categorizes bookmarks into folders using your preferred AI model. Preview suggested moves before applying.
-- **Auto-organize** — Automatically categorizes new bookmarks as you add them.
-- **Broken link detection** — Checks all bookmarks for dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
+Kupangai is fully functional for free. A small one-time license unlocks extra power features and helps sustain development.
+
+### Free
+
+- **AI-powered organization** — Categorizes uncategorized bookmarks into folders using your preferred AI model. Preview suggested moves before applying.
+- **Broken link detection** — On-demand health check for all bookmarks: dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
 - **Duplicate detection** — Finds exact URL duplicates, near-duplicates (same page, different tracking params), and title-based matches.
-- **Virtual tags** — Tag bookmarks for cross-folder organization without changing the native bookmark tree.
-- **AI-generated tags** — Automatically generate relevant tags for your bookmarks using AI, with a 50-tag cap.
-- **Bookmark notes** — AI-generated descriptions for your bookmarks, editable inline.
-- **Periodic health checks** — Scheduled background checks to keep your collection healthy.
+- **Quick search** — Instant search overlay across all bookmarks.
 - **Undo & action history** — Revert AI-suggested moves with one click. Full action history log.
 - **Empty folder cleanup** — Scan and remove empty bookmark folders left behind after reorganization.
-- **Quick search** — Instant search overlay across all bookmarks.
-- **Export reports** — Export health check and duplicate reports as CSV or JSON.
 - **Dark mode** — Follows your system preference.
 - **Multi-provider AI** — Bring your own key. Supports any OpenAI-compatible endpoint (OpenAI, Ollama, LocalAI, LM Studio, Groq, OpenRouter, vLLM), Anthropic (Claude), and Google Gemini natively.
 - **Dynamic model picker** — Fetches available models from your server for easy selection.
 - **Privacy-first** — All data stays in your browser. API keys stored locally, never synced.
 - **Keyboard shortcut** — `Alt+Shift+B` to open the popup.
+
+### Pro
+
+Unlock with a [license key](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml):
+
+- **Re-organize all bookmarks** — Re-categorize your entire bookmark collection, not just uncategorized ones.
+- **Auto-organize** — Automatically categorizes new bookmarks as you add them.
+- **AI-generated tags** — Automatically generate relevant tags for your bookmarks using AI, with a 50-tag cap.
+- **Bookmark notes** — AI-generated descriptions for your bookmarks, editable inline.
+- **Periodic health checks** — Scheduled background checks to keep your collection healthy.
+- **Export reports** — Export health check and duplicate reports as CSV or JSON.
+
+## Support Development
+
+Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchasing a license](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml) to unlock Pro features and support ongoing development. Every license helps keep the project maintained and growing.
 
 ## Supported Browsers
 
