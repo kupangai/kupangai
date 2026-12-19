@@ -180,6 +180,7 @@ export interface DuplicateItem {
   title: string;
   url: string;
   parentPath: string;
+  dateAdded?: number;
 }
 
 export interface DuplicateGroupData {
@@ -189,8 +190,9 @@ export interface DuplicateGroupData {
 }
 
 export interface DuplicatesOperation {
-  status: OperationStatus;
+  status: OperationStatus | "deleting";
   groups: DuplicateGroupData[];
+  deleteProgress: SimpleProgress | null;
   error: string | null;
   startedAt: number | null;
 }
@@ -199,6 +201,7 @@ const DUPLICATES_KEY = "local:duplicates-operation";
 const DUPLICATES_IDLE: DuplicatesOperation = {
   status: "idle",
   groups: [],
+  deleteProgress: null,
   error: null,
   startedAt: null,
 };
@@ -215,5 +218,37 @@ export const duplicatesOp = {
   },
   watch(cb: (op: DuplicatesOperation) => void): () => void {
     return storage.watch<DuplicatesOperation>(DUPLICATES_KEY, (v) => cb(v ?? DUPLICATES_IDLE));
+  },
+};
+
+// --- Clean Folders ---
+
+export interface CleanFoldersOperation {
+  status: "idle" | "running" | "done" | "error";
+  progress: SimpleProgress | null;
+  removedCount: number;
+  error: string | null;
+}
+
+const CLEAN_FOLDERS_KEY = "local:clean-folders-operation";
+const CLEAN_FOLDERS_IDLE: CleanFoldersOperation = {
+  status: "idle",
+  progress: null,
+  removedCount: 0,
+  error: null,
+};
+
+export const cleanFoldersOp = {
+  async get(): Promise<CleanFoldersOperation> {
+    return (await storage.getItem<CleanFoldersOperation>(CLEAN_FOLDERS_KEY)) ?? CLEAN_FOLDERS_IDLE;
+  },
+  async set(op: CleanFoldersOperation): Promise<void> {
+    await storage.setItem(CLEAN_FOLDERS_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(CLEAN_FOLDERS_KEY, CLEAN_FOLDERS_IDLE);
+  },
+  watch(cb: (op: CleanFoldersOperation) => void): () => void {
+    return storage.watch<CleanFoldersOperation>(CLEAN_FOLDERS_KEY, (v) => cb(v ?? CLEAN_FOLDERS_IDLE));
   },
 };

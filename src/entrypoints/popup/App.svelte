@@ -7,8 +7,8 @@
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { sendMessage } from "~/lib/messaging";
   import {
-    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp,
-    type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation,
+    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp,
+    type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation,
   } from "~/lib/storage/operation";
 
   type Tab = "dashboard" | "organize" | "health" | "duplicates" | "notes" | "tags";
@@ -33,23 +33,27 @@
   let notesStatus = $state<NotesOperation["status"]>("idle");
   let tagsStatus = $state<TagsOperation["status"]>("idle");
   let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
+  let cleanOp = $state<CleanFoldersOperation>({ status: "idle", progress: null, removedCount: 0, error: null });
 
   const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
   const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
   const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
   const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; });
+  const unwatchClean = cleanFoldersOp.watch((op) => { cleanOp = op; });
 
   async function loadAllStatuses() {
-    const [h, n, t, d] = await Promise.all([
+    const [h, n, t, d, cf] = await Promise.all([
       sendMessage({ type: "get-health-status" }),
       sendMessage({ type: "get-notes-status" }),
       sendMessage({ type: "get-tags-status" }),
       sendMessage({ type: "get-duplicates-status" }),
+      sendMessage({ type: "get-clean-folders-status" }),
     ]);
     if (h.ok && "data" in h) healthStatus = (h.data as HealthOperation).status;
     if (n.ok && "data" in n) notesStatus = (n.data as NotesOperation).status;
     if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
     if (d.ok && "data" in d) duplicatesStatus = (d.data as DuplicatesOperation).status;
+    if (cf.ok && "data" in cf) cleanOp = cf.data as CleanFoldersOperation;
   }
 
   interface RunningOp { label: string; tab: Tab }
@@ -60,6 +64,8 @@
     if (notesStatus === "running") ops.push({ label: "Generating notes", tab: "notes" });
     if (tagsStatus === "running") ops.push({ label: "Generating tags", tab: "tags" });
     if (duplicatesStatus === "running") ops.push({ label: "Scanning duplicates", tab: "duplicates" });
+    if (duplicatesStatus === "deleting") ops.push({ label: "Deleting duplicates", tab: "duplicates" });
+    if (cleanOp.status === "running") ops.push({ label: "Cleaning folders", tab: "dashboard" });
     return ops;
   });
 
@@ -70,10 +76,6 @@
   // Undo state
   let undoLoading = $state(false);
   let undoMessage = $state("");
-
-  // Clean folders state
-  let cleanLoading = $state(false);
-  let cleanMessage = $state("");
 
   // Organize state — driven by persistent storage, survives popup close/reopen
   let orgOp = $state<OrganizeOperation>({
@@ -161,20 +163,12 @@
 
   async function cleanEmptyFolders() {
     if (!confirm("Remove all empty bookmark folders? This cannot be undone.")) return;
-    cleanLoading = true;
-    cleanMessage = "";
-    const res = await sendMessage({ type: "clean-empty-folders" });
-    if (res.ok && "data" in res) {
-      const data = res.data as { removed: number };
-      cleanMessage = data.removed > 0
-        ? `Removed ${data.removed} empty folder${data.removed > 1 ? "s" : ""}`
-        : "No empty folders found";
-    } else {
-      cleanMessage = "error" in res ? (res.error as string) : "Cleanup failed";
-    }
-    cleanLoading = false;
+    await sendMessage({ type: "run-clean-folders" });
+  }
+
+  async function resetCleanFolders() {
+    await sendMessage({ type: "reset-clean-folders" });
     loadDashboard();
-    setTimeout(() => (cleanMessage = ""), 3000);
   }
 
   loadDashboard();
@@ -302,20 +296,64 @@
             >
               {undoLoading ? "Undoing..." : "Undo Last Action"}
             </button>
-            <button
-              onclick={cleanEmptyFolders}
-              disabled={cleanLoading}
-              class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
-            >
-              {cleanLoading ? "Cleaning..." : "Clean Empty Folders"}
-            </button>
+            {#if cleanOp.status === "idle"}
+              <button
+                onclick={cleanEmptyFolders}
+                class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              >
+                Clean Empty Folders
+              </button>
+            {/if}
           </div>
 
           {#if undoMessage}
             <p class="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded">{undoMessage}</p>
           {/if}
-          {#if cleanMessage}
-            <p class="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded">{cleanMessage}</p>
+
+          {#if cleanOp.status === "running"}
+            <div class="bg-indigo-50 dark:bg-indigo-900/30 p-3 rounded-md space-y-2">
+              <div class="flex items-center gap-2">
+                <div class="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Cleaning empty folders...</span>
+              </div>
+              {#if cleanOp.progress}
+                <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                  {cleanOp.progress.current} / {cleanOp.progress.total} checked &middot; {cleanOp.removedCount} removed
+                </p>
+                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                  <div
+                    class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                    style="width: {cleanOp.progress.total > 0 ? (cleanOp.progress.current / cleanOp.progress.total) * 100 : 0}%"
+                  ></div>
+                </div>
+              {/if}
+              <button
+                onclick={() => sendMessage({ type: "abort-operation", operation: "clean-folders" })}
+                class="px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+              >
+                Cancel
+              </button>
+            </div>
+          {:else if cleanOp.status === "done"}
+            <div class="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 p-3 rounded-md flex items-center justify-between">
+              <p class="text-xs font-medium text-green-800 dark:text-green-300">
+                {cleanOp.removedCount > 0
+                  ? `Removed ${cleanOp.removedCount} empty folder${cleanOp.removedCount > 1 ? "s" : ""}`
+                  : "No empty folders found"}
+              </p>
+              <button
+                onclick={resetCleanFolders}
+                class="text-[10px] font-medium text-green-600 dark:text-green-400 hover:underline shrink-0 ml-2"
+              >Dismiss</button>
+            </div>
+          {:else if cleanOp.status === "error"}
+            <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 rounded-md flex items-center justify-between">
+              <p class="text-xs text-red-600 dark:text-red-400">{cleanOp.error ?? "Cleanup failed"}</p>
+              <button
+                onclick={resetCleanFolders}
+                class="text-[10px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0 ml-2"
+              >Dismiss</button>
+            </div>
           {/if}
 
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">

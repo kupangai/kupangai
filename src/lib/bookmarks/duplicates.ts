@@ -140,5 +140,9 @@ export function findDuplicates(bookmarks: FlatBookmark[]): DuplicateGroup[] {
     }
   }
 
+  for (const group of groups) {
+    group.bookmarks.sort((a, b) => (b.dateAdded ?? 0) - (a.dateAdded ?? 0));
+  }
+
   return groups;
 }

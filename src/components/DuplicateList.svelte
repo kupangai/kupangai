@@ -6,6 +6,7 @@
   let op = $state<DuplicatesOperation>({
     status: "idle",
     groups: [],
+    deleteProgress: null,
     error: null,
     startedAt: null,
   });
@@ -18,6 +19,8 @@
     const res = await sendMessage({ type: "get-duplicates-status" });
     if (res.ok && "data" in res) op = res.data as DuplicatesOperation;
   }
+
+  let isDeleting = $derived(op.status === "deleting");
 
   let summary = $derived({
     exact: op.groups.filter((g) => g.type === "exact").length,
@@ -67,6 +70,17 @@
     }
   }
 
+  async function deleteAllDuplicates() {
+    const count = op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0);
+    if (count === 0) return;
+    if (!confirm(`Delete ${count} duplicate bookmarks across ${op.groups.length} groups, keeping the first in each? This cannot be undone.`)) return;
+    await sendMessage({ type: "delete-all-duplicates" });
+  }
+
+  async function abortBulkDelete() {
+    await sendMessage({ type: "abort-operation", operation: "duplicates-delete" });
+  }
+
   async function exportReport(format: "json" | "csv") {
     exporting = true;
     const res = await sendMessage({ type: "export-duplicates", format });
@@ -85,6 +99,11 @@
     near: "Near",
     title: "Title match",
   };
+
+  function formatDate(ts?: number): string {
+    if (!ts) return "";
+    return new Date(ts).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
 
   const typeColors: Record<string, string> = {
     exact: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
@@ -133,24 +152,54 @@
       </div>
     </div>
 
-    {#if summary.total > 0}
+    {#if summary.total > 0 || isDeleting}
       <div class="flex items-center justify-between">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-          {summary.total} duplicate bookmarks found across {op.groups.length} groups
+          {#if isDeleting && op.deleteProgress}
+            Deleting duplicates... {op.deleteProgress.current}/{op.deleteProgress.total}
+          {:else}
+            {summary.total} duplicate bookmarks found across {op.groups.length} groups
+          {/if}
         </p>
-        <div class="flex gap-1">
-          <button
-            onclick={() => exportReport("csv")}
-            disabled={exporting}
-            class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          >CSV</button>
-          <button
-            onclick={() => exportReport("json")}
-            disabled={exporting}
-            class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          >JSON</button>
-        </div>
+        {#if !isDeleting}
+          <div class="flex gap-1">
+            <button
+              onclick={() => exportReport("csv")}
+              disabled={exporting}
+              class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+            >CSV</button>
+            <button
+              onclick={() => exportReport("json")}
+              disabled={exporting}
+              class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+            >JSON</button>
+          </div>
+        {/if}
       </div>
+
+      {#if isDeleting && op.deleteProgress}
+        <div class="space-y-2">
+          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+            <div
+              class="bg-red-500 h-1.5 rounded-full transition-all duration-300"
+              style="width: {op.deleteProgress.total > 0 ? (op.deleteProgress.current / op.deleteProgress.total) * 100 : 0}%"
+            ></div>
+          </div>
+          <button
+            onclick={abortBulkDelete}
+            class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            Stop
+          </button>
+        </div>
+      {:else}
+        <button
+          onclick={deleteAllDuplicates}
+          class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+        >
+          Delete All Duplicates (keep newest in each group)
+        </button>
+      {/if}
     {/if}
 
     <div class="max-h-[300px] overflow-y-auto space-y-3">
@@ -160,12 +209,12 @@
             <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {typeColors[group.type]}">
               {typeLabels[group.type]}
             </span>
-            {#if group.type === "exact"}
+            {#if group.type === "exact" && !isDeleting}
               <button
                 onclick={() => keepOnlyFirst(gi)}
                 class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
               >
-                Keep first, delete rest
+                Keep newest, delete rest
               </button>
             {/if}
           </div>
@@ -176,11 +225,18 @@
                 : ''}"
             >
               <div class="min-w-0 flex-1">
-                <p class="text-sm text-gray-900 dark:text-gray-100 truncate">{bookmark.title}</p>
+                <p class="text-sm text-gray-900 dark:text-gray-100 truncate">
+                  {bookmark.title}
+                  {#if bi === 0}
+                    <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">Newest</span>
+                  {/if}
+                </p>
                 <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{bookmark.url}</p>
-                <p class="text-[10px] text-gray-400 dark:text-gray-500">{bookmark.parentPath}</p>
+                <p class="text-[10px] text-gray-400 dark:text-gray-500">
+                  {bookmark.parentPath}{#if bookmark.dateAdded} &middot; {formatDate(bookmark.dateAdded)}{/if}
+                </p>
               </div>
-              {#if bi > 0}
+              {#if bi > 0 && !isDeleting}
                 <button
                   onclick={() => deleteBookmark(gi, bookmark.id)}
                   class="shrink-0 px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
@@ -201,7 +257,8 @@
 
     <button
       onclick={reset}
-      class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+      disabled={isDeleting}
+      class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
     >
       Back
     </button>

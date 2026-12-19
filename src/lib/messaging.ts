@@ -39,7 +39,11 @@ export type MessageRequest =
   | { type: "run-duplicates-scan" }
   | { type: "get-duplicates-status" }
   | { type: "reset-duplicates" }
-  | { type: "abort-operation"; operation: "organize" | "health" | "notes" | "tags" | "duplicates" };
+  | { type: "delete-all-duplicates" }
+  | { type: "run-clean-folders" }
+  | { type: "get-clean-folders-status" }
+  | { type: "reset-clean-folders" }
+  | { type: "abort-operation"; operation: "organize" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

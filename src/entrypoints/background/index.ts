@@ -33,6 +33,7 @@ import {
   notesOp,
   tagsOp,
   duplicatesOp,
+  cleanFoldersOp,
   type OrganizeOperation,
   type OrganizeSuggestion,
   type HealthItem,
@@ -527,6 +528,7 @@ async function runDuplicatesScanInBackground() {
   await duplicatesOp.set({
     status: "running",
     groups: [],
+    deleteProgress: null,
     error: null,
     startedAt: Date.now(),
   });
@@ -544,6 +546,7 @@ async function runDuplicatesScanInBackground() {
         title: b.title,
         url: b.url,
         parentPath: b.parentPath,
+        dateAdded: b.dateAdded,
       })),
     }));
 
@@ -551,6 +554,7 @@ async function runDuplicatesScanInBackground() {
     await duplicatesOp.set({
       status: "done",
       groups: serialized,
+      deleteProgress: null,
       error: null,
       startedAt: null,
     });
@@ -559,8 +563,147 @@ async function runDuplicatesScanInBackground() {
       await duplicatesOp.set({
         status: "error",
         groups: [],
+        deleteProgress: null,
         error: e instanceof Error ? e.message : "Duplicate scan failed",
         startedAt: null,
+      });
+    }
+  }
+}
+
+async function runBulkDeleteDuplicatesInBackground() {
+  abortFlags.delete("duplicates-delete");
+  const current = await duplicatesOp.get();
+  if (current.groups.length === 0) return;
+
+  const allToDelete = current.groups.flatMap((g) => g.bookmarks.slice(1).map((b) => b.id));
+  if (allToDelete.length === 0) return;
+
+  await duplicatesOp.set({
+    ...current,
+    status: "deleting",
+    deleteProgress: { current: 0, total: allToDelete.length },
+  });
+
+  const deletedIds = new Set<string>();
+  const CHUNK = 50;
+
+  try {
+    for (let i = 0; i < allToDelete.length; i += CHUNK) {
+      if (isAborted("duplicates-delete")) break;
+      const chunk = allToDelete.slice(i, i + CHUNK);
+      for (const id of chunk) {
+        try { await browser.bookmarks.remove(id); } catch {}
+        deletedIds.add(id);
+      }
+
+      if (isAborted("duplicates-delete")) break;
+      const remaining = current.groups
+        .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
+        .filter((g) => g.bookmarks.length > 1);
+      await duplicatesOp.set({
+        status: "deleting",
+        groups: remaining,
+        deleteProgress: { current: deletedIds.size, total: allToDelete.length },
+        error: null,
+        startedAt: null,
+      });
+    }
+
+    const remaining = current.groups
+      .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
+      .filter((g) => g.bookmarks.length > 1);
+    await duplicatesOp.set({
+      status: "done",
+      groups: remaining,
+      deleteProgress: null,
+      error: null,
+      startedAt: null,
+    });
+  } catch (e) {
+    if (!isAborted("duplicates-delete")) {
+      const remaining = current.groups
+        .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
+        .filter((g) => g.bookmarks.length > 1);
+      await duplicatesOp.set({
+        status: "error",
+        groups: remaining,
+        deleteProgress: null,
+        error: e instanceof Error ? e.message : "Bulk deletion failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runCleanFoldersInBackground() {
+  abortFlags.delete("clean-folders");
+  await cleanFoldersOp.set({
+    status: "running",
+    progress: null,
+    removedCount: 0,
+    error: null,
+  });
+
+  try {
+    const tree = await getFullTree();
+    const empties = findEmptyFolders(tree);
+
+    if (empties.length === 0) {
+      await cleanFoldersOp.set({ status: "done", progress: null, removedCount: 0, error: null });
+      return;
+    }
+
+    await cleanFoldersOp.set({
+      status: "running",
+      progress: { current: 0, total: empties.length },
+      removedCount: 0,
+      error: null,
+    });
+
+    let removed = 0;
+    for (let i = 0; i < empties.length; i++) {
+      if (isAborted("clean-folders")) break;
+      const folder = empties[i]!;
+      try {
+        await historyStorage.push({
+          type: "delete-folder",
+          description: `Removed empty folder "${folder.title}"`,
+          bookmarkId: folder.id,
+          title: folder.title ?? "",
+          originalParentId: folder.parentId ?? "1",
+          originalIndex: folder.index,
+        });
+        await browser.bookmarks.removeTree(folder.id);
+        removed++;
+      } catch {}
+
+      if (isAborted("clean-folders")) break;
+      if ((i + 1) % 5 === 0 || i === empties.length - 1) {
+        await cleanFoldersOp.set({
+          status: "running",
+          progress: { current: i + 1, total: empties.length },
+          removedCount: removed,
+          error: null,
+        });
+      }
+    }
+
+    if (!isAborted("clean-folders")) {
+      await cleanFoldersOp.set({
+        status: "done",
+        progress: { current: empties.length, total: empties.length },
+        removedCount: removed,
+        error: null,
+      });
+    }
+  } catch (e) {
+    if (!isAborted("clean-folders")) {
+      await cleanFoldersOp.set({
+        status: "error",
+        progress: null,
+        removedCount: 0,
+        error: e instanceof Error ? e.message : "Cleanup failed",
       });
     }
   }
@@ -806,36 +949,20 @@ async function handleMessage(
       }
     }
 
-    case "clean-empty-folders": {
-      try {
-        const tree = await getFullTree();
-        const empties = findEmptyFolders(tree);
-        let removed = 0;
+    case "clean-empty-folders":
+    case "run-clean-folders": {
+      runCleanFoldersInBackground();
+      return { ok: true, data: { started: true } };
+    }
 
-        for (const folder of empties) {
-          try {
-            await historyStorage.push({
-              type: "delete-folder",
-              description: `Removed empty folder "${folder.title}"`,
-              bookmarkId: folder.id,
-              title: folder.title ?? "",
-              originalParentId: folder.parentId ?? "1",
-              originalIndex: folder.index,
-            });
-            await browser.bookmarks.removeTree(folder.id);
-            removed++;
-          } catch {
-            // folder may have been removed as child of a parent already removed
-          }
-        }
+    case "get-clean-folders-status": {
+      return { ok: true, data: await cleanFoldersOp.get() };
+    }
 
-        return { ok: true, data: { removed } };
-      } catch (e) {
-        return {
-          ok: false,
-          error: e instanceof Error ? e.message : "Cleanup failed",
-        };
-      }
+    case "reset-clean-folders": {
+      abortFlags.add("clean-folders");
+      await cleanFoldersOp.reset();
+      return { ok: true, message: "Operation reset" };
     }
 
     case "search-bookmarks": {
@@ -1169,8 +1296,14 @@ async function handleMessage(
 
     case "reset-duplicates": {
       abortFlags.add("duplicates");
+      abortFlags.add("duplicates-delete");
       await duplicatesOp.reset();
       return { ok: true, message: "Operation reset" };
+    }
+
+    case "delete-all-duplicates": {
+      runBulkDeleteDuplicatesInBackground();
+      return { ok: true, data: { started: true } };
     }
 
     case "abort-operation": {
@@ -1181,6 +1314,8 @@ async function handleMessage(
         case "notes": await notesOp.reset(); break;
         case "tags": await tagsOp.reset(); break;
         case "duplicates": await duplicatesOp.reset(); break;
+        case "duplicates-delete": break;
+        case "clean-folders": await cleanFoldersOp.reset(); break;
       }
       return { ok: true, message: "Operation aborted" };
     }
