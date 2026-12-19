@@ -16,6 +16,15 @@ jobs:
       - uses: jdx/mise-action@v2
       - run: npm ci
 
+      - name: Verify package.json version matches the tag
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          actual="$(node -p "require('./package.json').version")"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $actual. Use the release skill (or bump package.json) before tagging."
+            exit 1
+          fi
+
       - name: Build and zip Chrome extension
         run: npx wxt zip
         env:
