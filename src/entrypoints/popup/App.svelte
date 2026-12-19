@@ -5,6 +5,7 @@
   import TagManager from "~/components/TagManager.svelte";
   import NotesManager from "~/components/NotesManager.svelte";
   import SearchOverlay from "~/components/SearchOverlay.svelte";
+  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import { sendMessage } from "~/lib/messaging";
   import {
     organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, mergeFoldersOp, autoOrganizeRetryQueue,
@@ -176,9 +177,21 @@
     setTimeout(() => (undoMessage = ""), 3000);
   }
 
+  interface PendingConfirm {
+    message: string;
+    confirmLabel: string;
+    destructive: boolean;
+    action: () => void;
+  }
+  let pendingConfirm = $state<PendingConfirm | null>(null);
+
   async function cleanEmptyFolders() {
-    if (!confirm("Remove all empty bookmark folders? This cannot be undone.")) return;
-    await sendMessage({ type: "run-clean-folders" });
+    pendingConfirm = {
+      message: "Remove all empty bookmark folders? This cannot be undone.",
+      confirmLabel: "Remove",
+      destructive: true,
+      action: () => { pendingConfirm = null; sendMessage({ type: "run-clean-folders" }); },
+    };
   }
 
   async function resetCleanFolders() {
@@ -187,8 +200,12 @@
   }
 
   async function mergeDuplicateFolders() {
-    if (!confirm("Merge duplicate folders? Bookmarks from duplicate folders will be moved into the original. This cannot be undone.")) return;
-    await sendMessage({ type: "run-merge-folders" });
+    pendingConfirm = {
+      message: "Merge duplicate folders? Bookmarks will be moved into the original. This cannot be undone.",
+      confirmLabel: "Merge",
+      destructive: false,
+      action: () => { pendingConfirm = null; sendMessage({ type: "run-merge-folders" }); },
+    };
   }
 
   async function resetMergeFolders() {
@@ -330,7 +347,7 @@
                 {/if}
               </button>
             {/if}
-            {#if cleanOp.status === "idle"}
+            {#if cleanOp.status === "idle" && !pendingConfirm}
               <button
                 onclick={cleanEmptyFolders}
                 class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -340,7 +357,7 @@
               </button>
             {/if}
           </div>
-          {#if mergeOp.status === "idle"}
+          {#if mergeOp.status === "idle" && !pendingConfirm}
             <button
               onclick={mergeDuplicateFolders}
               class="w-full px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -348,6 +365,16 @@
             >
               Merge Duplicate Folders
             </button>
+          {/if}
+
+          {#if pendingConfirm}
+            <ConfirmBar
+              message={pendingConfirm.message}
+              confirmLabel={pendingConfirm.confirmLabel}
+              destructive={pendingConfirm.destructive}
+              onconfirm={pendingConfirm.action}
+              oncancel={() => (pendingConfirm = null)}
+            />
           {/if}
 
           {#if undoMessage}

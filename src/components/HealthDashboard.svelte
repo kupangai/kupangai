@@ -2,6 +2,15 @@
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
   import { healthOp, type HealthOperation, type HealthItem } from "~/lib/storage/operation";
+  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+
+  interface PendingConfirm {
+    message: string;
+    confirmLabel: string;
+    destructive: boolean;
+    action: () => void;
+  }
+  let pendingConfirm = $state<PendingConfirm | null>(null);
 
   let op = $state<HealthOperation>({
     status: "idle",
@@ -58,22 +67,33 @@
     await sendMessage({ type: "reset-health" });
   }
 
-  async function deleteBookmark(id: string) {
-    if (!confirm("Delete this bookmark? This cannot be undone.")) return;
-    const res = await sendMessage({ type: "delete-bookmarks", ids: [id] });
-    if (res.ok) {
-      op = { ...op, results: op.results.filter((r) => r.bookmarkId !== id) };
-    }
+  function deleteBookmark(id: string) {
+    pendingConfirm = {
+      message: "Delete this bookmark? This cannot be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+      action: async () => {
+        pendingConfirm = null;
+        const res = await sendMessage({ type: "delete-bookmarks", ids: [id] });
+        if (res.ok) {
+          op = { ...op, results: op.results.filter((r) => r.bookmarkId !== id) };
+        }
+      },
+    };
   }
 
   async function replaceWithArchive(bookmarkId: string, waybackUrl: string) {
     await sendMessage({ type: "replace-with-archive", bookmarkId, waybackUrl });
   }
 
-  async function replaceAllWithArchive() {
+  function replaceAllWithArchive() {
     if (archiveAvailableCount === 0) return;
-    if (!confirm(`Replace ${archiveAvailableCount} broken bookmark${archiveAvailableCount > 1 ? "s" : ""} with their archived versions? This cannot be undone.`)) return;
-    await sendMessage({ type: "replace-all-with-archive" });
+    pendingConfirm = {
+      message: `Replace ${archiveAvailableCount} broken bookmark${archiveAvailableCount > 1 ? "s" : ""} with their archived versions?`,
+      confirmLabel: "Replace",
+      destructive: false,
+      action: () => { pendingConfirm = null; sendMessage({ type: "replace-all-with-archive" }); },
+    };
   }
 
   async function abortBulkReplace() {
@@ -88,19 +108,27 @@
     op.results.filter((r) => r.status === "broken" || r.status === "error" || r.status === "timeout").length,
   );
 
-  async function deleteAllUnhealthy() {
+  function deleteAllUnhealthy() {
     if (deletableCount === 0) return;
-    if (!confirm(`Delete ${deletableCount} broken/error/timeout bookmarks? This cannot be undone.`)) return;
-    await sendMessage({ type: "delete-all-unhealthy", statuses: ["broken", "error", "timeout"] });
+    pendingConfirm = {
+      message: `Delete ${deletableCount} broken/error/timeout bookmarks? This cannot be undone.`,
+      confirmLabel: "Delete All",
+      destructive: true,
+      action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-unhealthy", statuses: ["broken", "error", "timeout"] }); },
+    };
   }
 
-  async function deleteFiltered() {
-    const ids = filteredResults.map((r) => r.bookmarkId);
-    if (ids.length === 0) return;
+  function deleteFiltered() {
+    const count = filteredResults.length;
+    if (count === 0) return;
     const label = filter === "all" ? "broken/error/timeout" : filter;
-    if (!confirm(`Delete ${filteredResults.length} ${label} bookmarks? This cannot be undone.`)) return;
     const statuses = filter === "all" ? ["broken", "error", "timeout"] : [filter];
-    await sendMessage({ type: "delete-all-unhealthy", statuses });
+    pendingConfirm = {
+      message: `Delete ${count} ${label} bookmarks? This cannot be undone.`,
+      confirmLabel: "Delete",
+      destructive: true,
+      action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-unhealthy", statuses }); },
+    };
   }
 
   async function abortBulkDelete() {
@@ -270,6 +298,14 @@
           Stop
         </button>
       </div>
+    {:else if pendingConfirm}
+      <ConfirmBar
+        message={pendingConfirm.message}
+        confirmLabel={pendingConfirm.confirmLabel}
+        destructive={pendingConfirm.destructive}
+        onconfirm={pendingConfirm.action}
+        oncancel={() => (pendingConfirm = null)}
+      />
     {:else}
       <div class="flex gap-2">
         {#if deletableCount > 0}

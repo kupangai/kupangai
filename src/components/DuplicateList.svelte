@@ -2,6 +2,15 @@
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
   import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
+  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+
+  interface PendingConfirm {
+    message: string;
+    confirmLabel: string;
+    destructive: boolean;
+    action: () => void;
+  }
+  let pendingConfirm = $state<PendingConfirm | null>(null);
 
   let op = $state<DuplicatesOperation>({
     status: "idle",
@@ -44,71 +53,94 @@
     await sendMessage({ type: "reset-duplicates" });
   }
 
-  async function deleteBookmark(groupIndex: number, bookmarkId: string) {
-    if (!confirm("Delete this bookmark? This cannot be undone.")) return;
-    const res = await sendMessage({
-      type: "delete-bookmarks",
-      ids: [bookmarkId],
-    });
-    if (res.ok) {
-      const newGroups = op.groups
-        .map((g, i) => {
-          if (i !== groupIndex) return g;
-          return {
-            ...g,
-            bookmarks: g.bookmarks.filter((b) => b.id !== bookmarkId),
-          };
-        })
-        .filter((g) => g.bookmarks.length > 1);
-      op = { ...op, groups: newGroups };
-    }
+  function deleteBookmark(groupIndex: number, bookmarkId: string) {
+    pendingConfirm = {
+      message: "Delete this bookmark? This cannot be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+      action: async () => {
+        pendingConfirm = null;
+        const res = await sendMessage({ type: "delete-bookmarks", ids: [bookmarkId] });
+        if (res.ok) {
+          const newGroups = op.groups
+            .map((g, i) => {
+              if (i !== groupIndex) return g;
+              return { ...g, bookmarks: g.bookmarks.filter((b) => b.id !== bookmarkId) };
+            })
+            .filter((g) => g.bookmarks.length > 1);
+          op = { ...op, groups: newGroups };
+        }
+      },
+    };
   }
 
-  async function keepOnlyFirst(groupIndex: number) {
+  function keepOnlyFirst(groupIndex: number) {
     const group = op.groups[groupIndex];
     const toDelete = group.bookmarks.slice(1).map((b) => b.id);
-    if (!confirm(`Delete ${toDelete.length} duplicate bookmark${toDelete.length > 1 ? "s" : ""} and keep only the first? This cannot be undone.`)) return;
-    const res = await sendMessage({
-      type: "delete-bookmarks",
-      ids: toDelete,
-    });
-    if (res.ok) {
-      op = { ...op, groups: op.groups.filter((_, i) => i !== groupIndex) };
-    }
+    pendingConfirm = {
+      message: `Delete ${toDelete.length} duplicate bookmark${toDelete.length > 1 ? "s" : ""} and keep only the newest?`,
+      confirmLabel: "Delete Rest",
+      destructive: true,
+      action: async () => {
+        pendingConfirm = null;
+        const res = await sendMessage({ type: "delete-bookmarks", ids: toDelete });
+        if (res.ok) {
+          op = { ...op, groups: op.groups.filter((_, i) => i !== groupIndex) };
+        }
+      },
+    };
   }
 
-  async function deleteAllDuplicates() {
+  function deleteAllDuplicates() {
     const count = op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0);
     if (count === 0) return;
-    if (!confirm(`Delete ${count} duplicate bookmarks across ${op.groups.length} groups, keeping the first in each? This cannot be undone.`)) return;
-    await sendMessage({ type: "delete-all-duplicates" });
+    pendingConfirm = {
+      message: `Delete ${count} duplicate bookmarks across ${op.groups.length} groups, keeping the newest in each?`,
+      confirmLabel: "Delete All",
+      destructive: true,
+      action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-duplicates" }); },
+    };
   }
 
   async function abortBulkDelete() {
     await sendMessage({ type: "abort-operation", operation: "duplicates-delete" });
   }
 
-  async function mergeFolderGroup(groupIndex: number) {
+  function mergeFolderGroup(groupIndex: number) {
     const group = op.folderGroups[groupIndex];
     const keepId = group.folders[0].id;
     const duplicateIds = group.folders.slice(1).map((f) => f.id);
-    if (!confirm(`Merge ${duplicateIds.length} duplicate "${group.name}" folder${duplicateIds.length > 1 ? "s" : ""} into the original? This cannot be undone.`)) return;
-    const res = await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
-    if (res.ok) {
-      op = { ...op, folderGroups: op.folderGroups.filter((_, i) => i !== groupIndex) };
-    }
+    pendingConfirm = {
+      message: `Merge ${duplicateIds.length} duplicate "${group.name}" folder${duplicateIds.length > 1 ? "s" : ""} into the original?`,
+      confirmLabel: "Merge",
+      destructive: false,
+      action: async () => {
+        pendingConfirm = null;
+        const res = await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
+        if (res.ok) {
+          op = { ...op, folderGroups: op.folderGroups.filter((_, i) => i !== groupIndex) };
+        }
+      },
+    };
   }
 
-  async function mergeAllFolderGroups() {
+  function mergeAllFolderGroups() {
     const totalDups = op.folderGroups.reduce((sum, g) => sum + g.folders.length - 1, 0);
     if (totalDups === 0) return;
-    if (!confirm(`Merge all ${totalDups} duplicate folders across ${op.folderGroups.length} groups? This cannot be undone.`)) return;
-    for (const group of op.folderGroups) {
-      const keepId = group.folders[0].id;
-      const duplicateIds = group.folders.slice(1).map((f) => f.id);
-      await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
-    }
-    op = { ...op, folderGroups: [] };
+    pendingConfirm = {
+      message: `Merge all ${totalDups} duplicate folders across ${op.folderGroups.length} groups?`,
+      confirmLabel: "Merge All",
+      destructive: false,
+      action: async () => {
+        pendingConfirm = null;
+        for (const group of op.folderGroups) {
+          const keepId = group.folders[0].id;
+          const duplicateIds = group.folders.slice(1).map((f) => f.id);
+          await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
+        }
+        op = { ...op, folderGroups: [] };
+      },
+    };
   }
 
   async function exportReport(format: "json" | "csv") {
@@ -226,6 +258,14 @@
             Stop
           </button>
         </div>
+      {:else if pendingConfirm}
+        <ConfirmBar
+          message={pendingConfirm.message}
+          confirmLabel={pendingConfirm.confirmLabel}
+          destructive={pendingConfirm.destructive}
+          onconfirm={pendingConfirm.action}
+          oncancel={() => (pendingConfirm = null)}
+        />
       {:else}
         <button
           onclick={deleteAllDuplicates}
