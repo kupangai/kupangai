@@ -255,6 +255,38 @@ export const cleanFoldersOp = {
   },
 };
 
+// --- Merge duplicate folders ---
+
+export interface MergeFoldersOperation {
+  status: "idle" | "running" | "done" | "error";
+  progress: SimpleProgress | null;
+  mergedCount: number;
+  error: string | null;
+}
+
+const MERGE_FOLDERS_KEY = "local:merge-folders-operation";
+const MERGE_FOLDERS_IDLE: MergeFoldersOperation = {
+  status: "idle",
+  progress: null,
+  mergedCount: 0,
+  error: null,
+};
+
+export const mergeFoldersOp = {
+  async get(): Promise<MergeFoldersOperation> {
+    return (await storage.getItem<MergeFoldersOperation>(MERGE_FOLDERS_KEY)) ?? MERGE_FOLDERS_IDLE;
+  },
+  async set(op: MergeFoldersOperation): Promise<void> {
+    await storage.setItem(MERGE_FOLDERS_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(MERGE_FOLDERS_KEY, MERGE_FOLDERS_IDLE);
+  },
+  watch(cb: (op: MergeFoldersOperation) => void): () => void {
+    return storage.watch<MergeFoldersOperation>(MERGE_FOLDERS_KEY, (v) => cb(v ?? MERGE_FOLDERS_IDLE));
+  },
+};
+
 // --- Auto-organize retry queue ---
 
 export interface AutoOrganizeRetryItem {

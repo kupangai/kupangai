@@ -7,8 +7,8 @@
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { sendMessage } from "~/lib/messaging";
   import {
-    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, autoOrganizeRetryQueue,
-    type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation,
+    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, mergeFoldersOp, autoOrganizeRetryQueue,
+    type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation, type MergeFoldersOperation,
   } from "~/lib/storage/operation";
 
   type Tab = "dashboard" | "organize" | "health" | "duplicates" | "notes" | "tags";
@@ -34,6 +34,7 @@
   let tagsStatus = $state<TagsOperation["status"]>("idle");
   let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
   let cleanOp = $state<CleanFoldersOperation>({ status: "idle", progress: null, removedCount: 0, error: null });
+  let mergeOp = $state<MergeFoldersOperation>({ status: "idle", progress: null, mergedCount: 0, error: null });
   let retryQueueCount = $state(0);
 
   const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
@@ -41,15 +42,17 @@
   const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
   const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; });
   const unwatchClean = cleanFoldersOp.watch((op) => { cleanOp = op; });
+  const unwatchMerge = mergeFoldersOp.watch((op) => { mergeOp = op; });
   const unwatchRetry = autoOrganizeRetryQueue.watch((q) => { retryQueueCount = q.length; });
 
   async function loadAllStatuses() {
-    const [h, n, t, d, cf, rq] = await Promise.all([
+    const [h, n, t, d, cf, mf, rq] = await Promise.all([
       sendMessage({ type: "get-health-status" }),
       sendMessage({ type: "get-notes-status" }),
       sendMessage({ type: "get-tags-status" }),
       sendMessage({ type: "get-duplicates-status" }),
       sendMessage({ type: "get-clean-folders-status" }),
+      sendMessage({ type: "get-merge-folders-status" }),
       sendMessage({ type: "get-auto-organize-retry-queue" }),
     ]);
     if (h.ok && "data" in h) healthStatus = (h.data as HealthOperation).status;
@@ -57,6 +60,7 @@
     if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
     if (d.ok && "data" in d) duplicatesStatus = (d.data as DuplicatesOperation).status;
     if (cf.ok && "data" in cf) cleanOp = cf.data as CleanFoldersOperation;
+    if (mf.ok && "data" in mf) mergeOp = mf.data as MergeFoldersOperation;
     if (rq.ok && "data" in rq) retryQueueCount = (rq.data as { count: number }).count;
   }
 
@@ -71,6 +75,7 @@
     if (duplicatesStatus === "running") ops.push({ label: "Scanning duplicates", tab: "duplicates" });
     if (duplicatesStatus === "deleting") ops.push({ label: "Deleting duplicates", tab: "duplicates" });
     if (cleanOp.status === "running") ops.push({ label: "Cleaning folders", tab: "dashboard" });
+    if (mergeOp.status === "running") ops.push({ label: "Merging folders", tab: "dashboard" });
     return ops;
   });
 
@@ -166,6 +171,16 @@
 
   async function resetCleanFolders() {
     await sendMessage({ type: "reset-clean-folders" });
+    loadDashboard();
+  }
+
+  async function mergeDuplicateFolders() {
+    if (!confirm("Merge duplicate folders? Bookmarks from duplicate folders will be moved into the original. This cannot be undone.")) return;
+    await sendMessage({ type: "run-merge-folders" });
+  }
+
+  async function resetMergeFolders() {
+    await sendMessage({ type: "reset-merge-folders" });
     loadDashboard();
   }
 
@@ -303,6 +318,14 @@
               </button>
             {/if}
           </div>
+          {#if mergeOp.status === "idle"}
+            <button
+              onclick={mergeDuplicateFolders}
+              class="w-full px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+            >
+              Merge Duplicate Folders
+            </button>
+          {/if}
 
           {#if undoMessage}
             <p class="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded">{undoMessage}</p>
@@ -349,6 +372,52 @@
               <p class="text-xs text-red-600 dark:text-red-400">{cleanOp.error ?? "Cleanup failed"}</p>
               <button
                 onclick={resetCleanFolders}
+                class="text-[10px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0 ml-2"
+              >Dismiss</button>
+            </div>
+          {/if}
+
+          {#if mergeOp.status === "running"}
+            <div class="bg-indigo-50 dark:bg-indigo-900/30 p-3 rounded-md space-y-2">
+              <div class="flex items-center gap-2">
+                <div class="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Merging duplicate folders...</span>
+              </div>
+              {#if mergeOp.progress}
+                <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                  {mergeOp.progress.current} / {mergeOp.progress.total} processed &middot; {mergeOp.mergedCount} merged
+                </p>
+                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                  <div
+                    class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                    style="width: {mergeOp.progress.total > 0 ? (mergeOp.progress.current / mergeOp.progress.total) * 100 : 0}%"
+                  ></div>
+                </div>
+              {/if}
+              <button
+                onclick={() => sendMessage({ type: "abort-operation", operation: "merge-folders" })}
+                class="px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+              >
+                Cancel
+              </button>
+            </div>
+          {:else if mergeOp.status === "done"}
+            <div class="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 p-3 rounded-md flex items-center justify-between">
+              <p class="text-xs font-medium text-green-800 dark:text-green-300">
+                {mergeOp.mergedCount > 0
+                  ? `Merged ${mergeOp.mergedCount} duplicate folder${mergeOp.mergedCount > 1 ? "s" : ""}`
+                  : "No duplicate folders found"}
+              </p>
+              <button
+                onclick={resetMergeFolders}
+                class="text-[10px] font-medium text-green-600 dark:text-green-400 hover:underline shrink-0 ml-2"
+              >Dismiss</button>
+            </div>
+          {:else if mergeOp.status === "error"}
+            <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 rounded-md flex items-center justify-between">
+              <p class="text-xs text-red-600 dark:text-red-400">{mergeOp.error ?? "Merge failed"}</p>
+              <button
+                onclick={resetMergeFolders}
                 class="text-[10px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0 ml-2"
               >Dismiss</button>
             </div>

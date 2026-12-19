@@ -34,6 +34,7 @@ import {
   tagsOp,
   duplicatesOp,
   cleanFoldersOp,
+  mergeFoldersOp,
   autoOrganizeRetryQueue,
   type OrganizeOperation,
   type OrganizeSuggestion,
@@ -853,6 +854,143 @@ async function runCleanFoldersInBackground() {
   }
 }
 
+interface DuplicateFolderGroup {
+  name: string;
+  keep: Browser.bookmarks.BookmarkTreeNode;
+  duplicates: Browser.bookmarks.BookmarkTreeNode[];
+}
+
+function findDuplicateFolderGroups(
+  nodes: Browser.bookmarks.BookmarkTreeNode[],
+): DuplicateFolderGroup[] {
+  const folders = nodes.filter((n) => !n.url && n.children);
+  const byName = new Map<string, Browser.bookmarks.BookmarkTreeNode[]>();
+  for (const folder of folders) {
+    const key = (folder.title ?? "").toLowerCase().trim();
+    if (!key) continue;
+    const list = byName.get(key) ?? [];
+    list.push(folder);
+    byName.set(key, list);
+  }
+  const groups: DuplicateFolderGroup[] = [];
+  for (const [, list] of byName) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => (a.dateAdded ?? 0) - (b.dateAdded ?? 0));
+    groups.push({ name: list[0]!.title ?? "", keep: list[0]!, duplicates: list.slice(1) });
+  }
+  return groups;
+}
+
+async function collectAllDuplicateFolderMerges(
+  tree: Browser.bookmarks.BookmarkTreeNode[],
+): Promise<{ keepId: string; duplicateId: string; duplicateTitle: string; parentId: string }[]> {
+  const merges: { keepId: string; duplicateId: string; duplicateTitle: string; parentId: string }[] = [];
+
+  function walk(nodes: Browser.bookmarks.BookmarkTreeNode[]) {
+    for (const node of nodes) {
+      if (!node.url && node.children) {
+        walk(node.children);
+      }
+    }
+    const groups = findDuplicateFolderGroups(nodes);
+    for (const group of groups) {
+      for (const dup of group.duplicates) {
+        merges.push({
+          keepId: group.keep.id,
+          duplicateId: dup.id,
+          duplicateTitle: dup.title ?? "",
+          parentId: dup.parentId ?? "1",
+        });
+      }
+    }
+  }
+
+  for (const root of tree) {
+    if (root.children) walk(root.children);
+  }
+  return merges;
+}
+
+async function runMergeFoldersInBackground() {
+  abortFlags.delete("merge-folders");
+  await mergeFoldersOp.set({
+    status: "running",
+    progress: null,
+    mergedCount: 0,
+    error: null,
+  });
+
+  try {
+    const tree = await getFullTree();
+    const merges = await collectAllDuplicateFolderMerges(tree);
+
+    if (merges.length === 0) {
+      await mergeFoldersOp.set({ status: "done", progress: null, mergedCount: 0, error: null });
+      return;
+    }
+
+    await mergeFoldersOp.set({
+      status: "running",
+      progress: { current: 0, total: merges.length },
+      mergedCount: 0,
+      error: null,
+    });
+
+    let merged = 0;
+    for (let i = 0; i < merges.length; i++) {
+      if (isAborted("merge-folders")) break;
+      const { keepId, duplicateId, duplicateTitle, parentId } = merges[i]!;
+
+      try {
+        const children = await browser.bookmarks.getChildren(duplicateId);
+        for (const child of children) {
+          if (isAborted("merge-folders")) break;
+          await browser.bookmarks.move(child.id, { parentId: keepId });
+        }
+        if (isAborted("merge-folders")) break;
+
+        await browser.bookmarks.removeTree(duplicateId);
+        await historyStorage.push({
+          type: "delete-folder",
+          description: `Merged duplicate folder "${duplicateTitle}" into existing`,
+          bookmarkId: duplicateId,
+          title: duplicateTitle,
+          originalParentId: parentId,
+        });
+        merged++;
+      } catch {}
+
+      if (isAborted("merge-folders")) break;
+      if ((i + 1) % 3 === 0 || i === merges.length - 1) {
+        await mergeFoldersOp.set({
+          status: "running",
+          progress: { current: i + 1, total: merges.length },
+          mergedCount: merged,
+          error: null,
+        });
+      }
+    }
+
+    if (!isAborted("merge-folders")) {
+      await mergeFoldersOp.set({
+        status: "done",
+        progress: { current: merges.length, total: merges.length },
+        mergedCount: merged,
+        error: null,
+      });
+    }
+  } catch (e) {
+    if (!isAborted("merge-folders")) {
+      await mergeFoldersOp.set({
+        status: "error",
+        progress: null,
+        mergedCount: 0,
+        error: e instanceof Error ? e.message : "Merge failed",
+      });
+    }
+  }
+}
+
 async function handleMessage(
   message: MessageRequest,
 ): Promise<Record<string, unknown>> {
@@ -1069,6 +1207,21 @@ async function handleMessage(
     case "reset-clean-folders": {
       abortFlags.add("clean-folders");
       await cleanFoldersOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "run-merge-folders": {
+      runMergeFoldersInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
+    case "get-merge-folders-status": {
+      return { ok: true, data: await mergeFoldersOp.get() };
+    }
+
+    case "reset-merge-folders": {
+      abortFlags.add("merge-folders");
+      await mergeFoldersOp.reset();
       return { ok: true, message: "Operation reset" };
     }
 
@@ -1440,6 +1593,7 @@ async function handleMessage(
         case "duplicates": await duplicatesOp.reset(); break;
         case "duplicates-delete": break;
         case "clean-folders": await cleanFoldersOp.reset(); break;
+        case "merge-folders": await mergeFoldersOp.reset(); break;
       }
       return { ok: true, message: "Operation aborted" };
     }

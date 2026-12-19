@@ -44,10 +44,13 @@ export type MessageRequest =
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }
   | { type: "run-apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }
+  | { type: "run-merge-folders" }
+  | { type: "get-merge-folders-status" }
+  | { type: "reset-merge-folders" }
   | { type: "get-auto-organize-retry-queue" }
   | { type: "clear-auto-organize-retry-queue" }
   | { type: "retry-auto-organize-now" }
-  | { type: "abort-operation"; operation: "organize" | "apply" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" };
+  | { type: "abort-operation"; operation: "organize" | "apply" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" | "merge-folders" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }
