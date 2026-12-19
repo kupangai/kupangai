@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { t } from "~/lib/i18n/index.svelte";
   let {
     message,
-    confirmLabel = "Confirm",
+    confirmLabel = t("common.confirm"),
     destructive = true,
     onconfirm,
     oncancel,
@@ -33,7 +34,7 @@
       onclick={oncancel}
       class="px-2.5 py-1 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
     >
-      Cancel
+      {t("common.cancel")}
     </button>
   </div>
 </div>

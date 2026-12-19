@@ -2,6 +2,7 @@
   import { type ProviderConfig, PROVIDER_PRESETS } from "~/lib/ai/types";
   import { settingsStorage } from "~/lib/storage/settings";
   import { sendMessage } from "~/lib/messaging";
+  import { t } from "~/lib/i18n/index.svelte";
 
   let config: ProviderConfig = $state({
     type: "openai-compatible",
@@ -38,10 +39,10 @@
     if (res.ok && "data" in res) {
       availableModels = (res.data as { models: string[] }).models;
       if (availableModels.length === 0) {
-        modelError = "No models found on this server";
+        modelError = t("provider.noModels");
       }
     } else {
-      modelError = "error" in res ? (res.error as string) : "Failed to fetch models";
+      modelError = "error" in res ? (res.error as string) : t("provider.fetchFailed");
     }
     fetchingModels = false;
   }
@@ -74,7 +75,7 @@
     } catch (e) {
       testResult = {
         ok: false,
-        message: e instanceof Error ? e.message : "Unknown error",
+        message: e instanceof Error ? e.message : t("provider.unknownError"),
       };
     } finally {
       testing = false;
@@ -87,7 +88,7 @@
 <div class="space-y-5">
   <div>
     <label for="provider-type" class="block text-sm font-medium mb-1.5">
-      Provider
+      {t("provider.label")}
     </label>
     <select
       id="provider-type"
@@ -101,11 +102,11 @@
     </select>
     <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
       {#if config.type === "openai-compatible"}
-        Works with OpenAI, Ollama, LocalAI, LM Studio, vLLM, Groq, OpenRouter, and more.
+        {t("provider.desc.openai")}
       {:else if config.type === "anthropic"}
-        Anthropic Messages API (Claude models).
+        {t("provider.desc.anthropic")}
       {:else}
-        Google Generative AI API (Gemini models).
+        {t("provider.desc.gemini")}
       {/if}
     </p>
   </div>
@@ -114,7 +115,7 @@
 
   <div>
     <label for="base-url" class="block text-sm font-medium mb-1.5">
-      Base URL
+      {t("provider.baseUrl")}
     </label>
     <input
       id="base-url"
@@ -127,7 +128,7 @@
 
   <div>
     <label for="api-key" class="block text-sm font-medium mb-1.5">
-      API Key
+      {t("provider.apiKey")}
     </label>
     <input
       id="api-key"
@@ -137,7 +138,7 @@
       class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
     />
     <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-      Stored locally in your browser. Leave empty for local providers that don't require a key.
+      {t("provider.apiKeyHelp")}
     </p>
   </div>
 
@@ -145,7 +146,7 @@
 
   <div>
     <label for="model" class="block text-sm font-medium mb-1.5">
-      Model
+      {t("provider.model")}
     </label>
     <div class="flex gap-2">
       {#if availableModels.length > 0}
@@ -171,18 +172,18 @@
         onclick={fetchModels}
         disabled={fetchingModels || !config.baseUrl}
         class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        title="Fetch available models from server"
+        title={t("provider.fetchTitle")}
       >
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182M2.985 19.644l3.181-3.182" />
         </svg>
-        {fetchingModels ? "..." : "Fetch"}
+        {fetchingModels ? "..." : t("provider.fetch")}
       </button>
     </div>
     {#if modelError}
       <p class="mt-1.5 text-xs text-amber-600 dark:text-amber-400">{modelError}</p>
     {:else if availableModels.length > 0}
-      <p class="mt-1.5 text-xs text-green-600 dark:text-green-400">{availableModels.length} models available</p>
+      <p class="mt-1.5 text-xs text-green-600 dark:text-green-400">{t("provider.modelsAvailable", { count: availableModels.length })}</p>
     {/if}
   </div>
 
@@ -197,7 +198,7 @@
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12 18.75h.008v.008H12v-.008z" />
       </svg>
-      {testing ? "Testing..." : "Test Connection"}
+      {testing ? t("provider.testing") : t("provider.test")}
     </button>
     <button
       onclick={save}
@@ -207,7 +208,7 @@
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
       </svg>
-      {saving ? "Saving..." : "Save"}
+      {saving ? t("common.saving") : t("common.save")}
     </button>
   </div>
 

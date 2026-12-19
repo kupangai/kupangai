@@ -1,6 +1,7 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { t } from "~/lib/i18n/index.svelte";
   import { healthOp, type HealthOperation, type HealthItem } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
 
@@ -69,8 +70,8 @@
 
   function deleteBookmark(id: string) {
     pendingConfirm = {
-      message: "Delete this bookmark? This cannot be undone.",
-      confirmLabel: "Delete",
+      message: t("health.confirm.deleteOne"),
+      confirmLabel: t("common.delete"),
       destructive: true,
       action: async () => {
         pendingConfirm = null;
@@ -89,8 +90,8 @@
   function replaceAllWithArchive() {
     if (archiveAvailableCount === 0) return;
     pendingConfirm = {
-      message: `Replace ${archiveAvailableCount} broken bookmark${archiveAvailableCount > 1 ? "s" : ""} with their archived versions?`,
-      confirmLabel: "Replace",
+      message: t("health.confirm.replaceAll", { count: archiveAvailableCount }),
+      confirmLabel: t("health.replace"),
       destructive: false,
       action: () => { pendingConfirm = null; sendMessage({ type: "replace-all-with-archive" }); },
     };
@@ -111,8 +112,8 @@
   function deleteAllUnhealthy() {
     if (deletableCount === 0) return;
     pendingConfirm = {
-      message: `Delete ${deletableCount} broken/error/timeout bookmarks? This cannot be undone.`,
-      confirmLabel: "Delete All",
+      message: t("health.confirm.delete.all", { count: deletableCount }),
+      confirmLabel: t("common.deleteAll"),
       destructive: true,
       action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-unhealthy", statuses: ["broken", "error", "timeout"] }); },
     };
@@ -121,11 +122,10 @@
   function deleteFiltered() {
     const count = filteredResults.length;
     if (count === 0) return;
-    const label = filter === "all" ? "broken/error/timeout" : filter;
     const statuses = filter === "all" ? ["broken", "error", "timeout"] : [filter];
     pendingConfirm = {
-      message: `Delete ${count} ${label} bookmarks? This cannot be undone.`,
-      confirmLabel: "Delete",
+      message: t(`health.confirm.delete.${filter}`, { count }),
+      confirmLabel: t("common.delete"),
       destructive: true,
       action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-unhealthy", statuses }); },
     };
@@ -162,18 +162,18 @@
 <div class="fill-root space-y-4">
   {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
-      Check all your bookmarks for broken links, redirects, and timeouts.
+      {t("health.intro")}
     </p>
     <button
       onclick={runCheck}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
-      title="Check all bookmark URLs for broken links"
+      title={t("health.runTitle")}
     >
-      Run Health Check
+      {t("health.run")}
     </button>
     {#if op.error}
       <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
-        <p class="font-medium">Health check failed</p>
+        <p class="font-medium">{t("health.failed")}</p>
         <p class="text-xs break-words">{op.error}</p>
       </div>
     {/if}
@@ -181,10 +181,10 @@
     <div class="flex flex-col items-center py-6 space-y-4">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
       <div class="text-center space-y-1">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Checking bookmark URLs...</p>
+        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{t("health.checking")}</p>
         {#if op.progress}
           <p class="text-xs text-gray-500 dark:text-gray-400">
-            {op.progress.current} / {op.progress.total} URLs checked
+            {t("health.checked", { current: op.progress.current, total: op.progress.total })}
           </p>
           <div class="w-48 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 mt-2">
             <div
@@ -193,14 +193,14 @@
             ></div>
           </div>
         {:else}
-          <p class="text-xs text-gray-400 dark:text-gray-500">Preparing...</p>
+          <p class="text-xs text-gray-400 dark:text-gray-500">{t("common.preparing")}</p>
         {/if}
         <button
           onclick={abort}
           class="mt-2 px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-          title="Stop the health check"
+          title={t("health.stopTitle")}
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </div>
@@ -208,31 +208,31 @@
     <div class="grid grid-cols-4 gap-2 text-center">
       <div class="bg-green-50 dark:bg-green-900/30 rounded p-2">
         <p class="text-lg font-bold text-green-700 dark:text-green-400">{summary.alive}</p>
-        <p class="text-[10px] text-green-600 dark:text-green-500">Alive</p>
+        <p class="text-[10px] text-green-600 dark:text-green-500">{t("health.status.alive")}</p>
       </div>
       <div class="bg-red-50 dark:bg-red-900/30 rounded p-2">
         <p class="text-lg font-bold text-red-700 dark:text-red-400">{summary.broken}</p>
-        <p class="text-[10px] text-red-600 dark:text-red-500">Broken</p>
+        <p class="text-[10px] text-red-600 dark:text-red-500">{t("health.status.broken")}</p>
       </div>
       <div class="bg-amber-50 dark:bg-amber-900/30 rounded p-2">
         <p class="text-lg font-bold text-amber-700 dark:text-amber-400">{summary.redirect}</p>
-        <p class="text-[10px] text-amber-600 dark:text-amber-500">Redirect</p>
+        <p class="text-[10px] text-amber-600 dark:text-amber-500">{t("health.status.redirect")}</p>
       </div>
       <div class="bg-orange-50 dark:bg-orange-900/30 rounded p-2">
         <p class="text-lg font-bold text-orange-700 dark:text-orange-400">
           {summary.timeout + summary.error}
         </p>
-        <p class="text-[10px] text-orange-600 dark:text-orange-500">Errors</p>
+        <p class="text-[10px] text-orange-600 dark:text-orange-500">{t("health.summary.errors")}</p>
       </div>
     </div>
 
     <div class="flex items-center justify-between">
       <div class="flex gap-1">
         {#each [
-          { id: "all" as const, label: "Issues" },
-          { id: "broken" as const, label: "Broken" },
-          { id: "redirect" as const, label: "Redirects" },
-          { id: "timeout" as const, label: "Timeouts" },
+          { id: "all" as const, label: t("health.filter.all") },
+          { id: "broken" as const, label: t("health.filter.broken") },
+          { id: "redirect" as const, label: t("health.filter.redirect") },
+          { id: "timeout" as const, label: t("health.filter.timeout") },
         ] as f}
           <button
             class="px-2 py-1 text-xs rounded {filter === f.id
@@ -249,13 +249,13 @@
           onclick={() => exportReport("csv")}
           disabled={exporting}
           class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title="Export health report as CSV"
+          title={t("health.exportCsv")}
         >CSV</button>
         <button
           onclick={() => exportReport("json")}
           disabled={exporting}
           class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title="Export health report as JSON"
+          title={t("health.exportJson")}
         >JSON</button>
       </div>
     </div>
@@ -263,7 +263,7 @@
     {#if isDeleting && op.deleteProgress}
       <div class="space-y-2">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-          Deleting bookmarks... {op.deleteProgress.current}/{op.deleteProgress.total}
+          {t("health.deleting", { current: op.deleteProgress.current, total: op.deleteProgress.total })}
         </p>
         <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
           <div
@@ -274,15 +274,15 @@
         <button
           onclick={abortBulkDelete}
           class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-          title="Stop the bulk deletion"
+          title={t("health.stopDeleteTitle")}
         >
-          Stop
+          {t("common.stop")}
         </button>
       </div>
     {:else if isReplacing && op.replaceProgress}
       <div class="space-y-2">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-          Replacing with archives... {op.replaceProgress.current}/{op.replaceProgress.total}
+          {t("health.replacing", { current: op.replaceProgress.current, total: op.replaceProgress.total })}
         </p>
         <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
           <div
@@ -293,9 +293,9 @@
         <button
           onclick={abortBulkReplace}
           class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-          title="Stop the bulk replacement"
+          title={t("health.stopReplaceTitle")}
         >
-          Stop
+          {t("common.stop")}
         </button>
       </div>
     {:else if pendingConfirm}
@@ -312,18 +312,18 @@
           <button
             onclick={filter === "all" ? deleteAllUnhealthy : deleteFiltered}
             class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-            title="Permanently delete these broken bookmarks"
+            title={t("health.deleteBtnTitle")}
           >
-            Delete {filter === "all" ? "Broken" : filteredResults.length + " " + filter}
+            {t(`health.deleteBtn.${filter}`, { count: filteredResults.length })}
           </button>
         {/if}
         {#if archiveAvailableCount > 0}
           <button
             onclick={replaceAllWithArchive}
             class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
-            title="Replace all broken URLs with their Wayback Machine archived versions"
+            title={t("health.replaceAllTitle")}
           >
-            Replace {archiveAvailableCount} with Archive
+            {t("health.replaceAll", { count: archiveAvailableCount })}
           </button>
         {/if}
       </div>
@@ -341,7 +341,7 @@
               <span
                 class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium {statusColors[item.status]}"
               >
-                {item.status.toUpperCase()}
+                {t(`health.status.${item.status}`).toUpperCase()}
                 {item.httpStatus ? ` (${item.httpStatus})` : ""}
               </span>
             </div>
@@ -351,17 +351,17 @@
                   <button
                     onclick={() => replaceWithArchive(item.bookmarkId, item.waybackUrl)}
                     class="px-2 py-1 text-[10px] rounded border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
-                    title="Replace this bookmark's URL with the Wayback Machine archived version"
+                    title={t("health.replaceTitle")}
                   >
-                    Replace
+                    {t("health.replace")}
                   </button>
                 {/if}
                 <button
                   onclick={() => deleteBookmark(item.bookmarkId)}
                   class="px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-                  title="Delete this bookmark permanently"
+                  title={t("health.deleteTitle")}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               </div>
             {/if}
@@ -373,21 +373,21 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-indigo-600 dark:text-indigo-400 underline"
-                title="Open the archived version in a new tab"
+                title={t("health.archivedTitle")}
               >
-                Archived version available
+                {t("health.archived")}
               </a>
             </div>
           {:else if item.waybackUrl === null && (item.status === "broken" || item.status === "error")}
             <div class="mt-1 text-xs">
-              <span class="text-gray-400 dark:text-gray-500">No archive found</span>
+              <span class="text-gray-400 dark:text-gray-500">{t("health.noArchive")}</span>
             </div>
           {/if}
         </div>
       {/each}
       {#if filteredResults.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          No issues found!
+          {t("health.noIssues")}
         </p>
       {/if}
       {#if visibleCount < filteredResults.length}
@@ -395,7 +395,7 @@
           onclick={() => (visibleCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          Show more ({filteredResults.length - visibleCount} remaining)
+          {t("common.showMore", { count: filteredResults.length - visibleCount })}
         </button>
       {/if}
     </div>
@@ -404,9 +404,9 @@
       onclick={reset}
       disabled={isBusy}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
-      title="Return to the initial health check screen"
+      title={t("health.backTitle")}
     >
-      Back
+      {t("common.back")}
     </button>
   {/if}
 </div>

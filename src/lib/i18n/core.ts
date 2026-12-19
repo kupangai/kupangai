@@ -22,7 +22,7 @@ export function resolveLocale(pref: LanguagePref, browserLanguage: string): Loca
 }
 
 export function translate(locale: Locale, key: MessageKey, params: Params = {}): string {
-  const message = catalogs[locale][key] ?? en[key];
+  const message = catalogs[locale][key] ?? en[key] ?? key;
   let text: string;
   if (typeof message === "string") {
     text = message;

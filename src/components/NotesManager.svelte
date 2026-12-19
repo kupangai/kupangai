@@ -1,6 +1,7 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { t } from "~/lib/i18n/index.svelte";
   import { notesOp, type NotesOperation } from "~/lib/storage/operation";
 
   interface BookmarkItem {
@@ -45,7 +46,7 @@
 
     const treeRes = await sendMessage({ type: "get-bookmark-tree" });
     if (!treeRes.ok || !("data" in treeRes)) {
-      error = "error" in treeRes ? (treeRes.error as string) : "Failed to load bookmarks";
+      error = "error" in treeRes ? (treeRes.error as string) : t("notes.loadFailed");
       viewState = "idle";
       return;
     }
@@ -110,23 +111,23 @@
 <div class="fill-root space-y-4">
   {#if viewState === "idle"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
-      AI-generated descriptions for your bookmarks. Useful for identifying cryptic or untitled bookmarks.
+      {t("notes.intro")}
     </p>
     <button
       onclick={loadBookmarks}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
     >
-      Load Bookmarks
+      {t("notes.load")}
     </button>
   {:else if viewState === "loading"}
     <div class="flex flex-col items-center py-8 space-y-3">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Loading bookmarks...</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">{t("notes.loading")}</p>
     </div>
   {:else}
     <div class="flex items-center justify-between">
       <p class="text-xs text-gray-500 dark:text-gray-400">
-        {withNotes.length} with notes, {withoutNotes.length} without
+        {t("notes.counts", { with: withNotes.length, without: withoutNotes.length })}
       </p>
       {#if !isGenerating}
         <button
@@ -134,14 +135,14 @@
           disabled={withoutNotes.length === 0}
           class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          Generate ({withoutNotes.length})
+          {t("notes.generate", { count: withoutNotes.length })}
         </button>
       {/if}
     </div>
 
     {#if genOp.error}
       <div class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded space-y-1">
-        <p class="font-medium">Generation failed</p>
+        <p class="font-medium">{t("generation.failed")}</p>
         <p class="break-words">{genOp.error}</p>
       </div>
     {/if}
@@ -150,12 +151,11 @@
       <div class="flex flex-col items-center py-3 space-y-2">
         <div class="flex items-center gap-2">
           <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">AI is generating notes...</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{t("notes.generating")}</p>
         </div>
         {#if genOp.progress}
           <p class="text-xs text-gray-400 dark:text-gray-500">
-            Batch {genOp.progress.processedBatches} of {genOp.progress.totalBatches}
-            &middot; {genOp.progress.processedItems}/{genOp.progress.totalItems} bookmarks
+            {t("progress.batches", { batch: genOp.progress.processedBatches, batches: genOp.progress.totalBatches, done: genOp.progress.processedItems, total: genOp.progress.totalItems })}
           </p>
           <div class="w-40 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
             <div
@@ -168,14 +168,14 @@
           onclick={abortGenerate}
           class="px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     {/if}
 
     {#if genOp.status === "done" && genOp.generatedCount > 0}
       <p class="text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 p-2 rounded">
-        Generated notes for {genOp.generatedCount} bookmarks
+        {t("notes.generated", { count: genOp.generatedCount })}
       </p>
     {/if}
 
@@ -188,7 +188,7 @@
               bind:value={editText}
               rows="2"
               class="w-full text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-2 py-1 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"
-              placeholder="Enter a note..."
+              placeholder={t("notes.placeholder")}
             ></textarea>
             <div class="flex gap-1 mt-1">
               <button
@@ -196,13 +196,13 @@
                 disabled={savingNote}
                 class="px-2 py-0.5 text-[10px] rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
               >
-                {savingNote ? "..." : "Save"}
+                {savingNote ? "..." : t("common.save")}
               </button>
               <button
                 onclick={cancelEdit}
                 class="px-2 py-0.5 text-[10px] rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             </div>
           {:else}
@@ -213,28 +213,28 @@
                 {#if bookmark.note}
                   <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">{bookmark.note}</p>
                 {:else}
-                  <p class="text-xs text-gray-300 dark:text-gray-600 mt-0.5 italic">No note</p>
+                  <p class="text-xs text-gray-300 dark:text-gray-600 mt-0.5 italic">{t("notes.none")}</p>
                 {/if}
               </div>
               <button
                 onclick={() => startEdit(bookmark)}
                 class="shrink-0 px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               >
-                Edit
+                {t("common.edit")}
               </button>
             </div>
           {/if}
         </div>
       {/each}
       {#if bookmarks.length === 0}
-        <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No bookmarks found.</p>
+        <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">{t("notes.noBookmarks")}</p>
       {/if}
       {#if visibleCount < bookmarks.length}
         <button
           onclick={() => (visibleCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          Show more ({bookmarks.length - visibleCount} remaining)
+          {t("common.showMore", { count: bookmarks.length - visibleCount })}
         </button>
       {/if}
     </div>
@@ -246,7 +246,7 @@
       }}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
     >
-      Back
+      {t("common.back")}
     </button>
   {/if}
 </div>

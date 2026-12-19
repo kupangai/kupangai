@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tagStorage } from "~/lib/storage/tags";
   import { sendMessage } from "~/lib/messaging";
+  import { t } from "~/lib/i18n/index.svelte";
   import { tagsOp, type TagsOperation } from "~/lib/storage/operation";
 
   interface BookmarkWithTags {
@@ -100,10 +101,10 @@
         }}
         class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 mb-2"
       >
-        &larr; All tags
+        &larr; {t("tags.all")}
       </button>
       <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">
-        Tag: <span class="text-indigo-600 dark:text-indigo-400">{selectedTag}</span>
+        {t("tags.tagLabel")} <span class="text-indigo-600 dark:text-indigo-400">{selectedTag}</span>
         <span class="text-gray-400 dark:text-gray-500 font-normal">
           ({bookmarksForTag.length})
         </span>
@@ -121,7 +122,7 @@
             onclick={() => removeTagFromBookmark(bookmark.id, selectedTag!)}
             class="shrink-0 text-[10px] text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
           >
-            Remove
+            {t("common.remove")}
           </button>
         </div>
       {/each}
@@ -135,28 +136,28 @@
           onclick={() => (visibleBookmarkCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          Show more ({bookmarksForTag.length - visibleBookmarkCount} remaining)
+          {t("common.showMore", { count: bookmarksForTag.length - visibleBookmarkCount })}
         </button>
       {/if}
     </div>
   {:else}
     <div class="flex items-center justify-between">
       <p class="text-sm text-gray-600 dark:text-gray-400">
-        Tags provide an additional way to organize bookmarks beyond folders.
+        {t("tags.intro")}
       </p>
       {#if !isGenerating}
         <button
           onclick={generateTags}
           class="shrink-0 px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
         >
-          AI Generate
+          {t("tags.generate")}
         </button>
       {/if}
     </div>
 
     {#if genOp.error}
       <div class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded space-y-1">
-        <p class="font-medium">Generation failed</p>
+        <p class="font-medium">{t("generation.failed")}</p>
         <p class="break-words">{genOp.error}</p>
       </div>
     {/if}
@@ -165,12 +166,11 @@
       <div class="flex flex-col items-center py-3 space-y-2">
         <div class="flex items-center gap-2">
           <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">AI is generating tags...</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{t("tags.generating")}</p>
         </div>
         {#if genOp.progress}
           <p class="text-xs text-gray-400 dark:text-gray-500">
-            Batch {genOp.progress.processedBatches} of {genOp.progress.totalBatches}
-            &middot; {genOp.progress.processedItems}/{genOp.progress.totalItems} bookmarks
+            {t("progress.batches", { batch: genOp.progress.processedBatches, batches: genOp.progress.totalBatches, done: genOp.progress.processedItems, total: genOp.progress.totalItems })}
           </p>
           <div class="w-40 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
             <div
@@ -183,14 +183,14 @@
           onclick={abortGenerate}
           class="px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     {/if}
 
     {#if genOp.status === "done" && genOp.generatedCount > 0}
       <p class="text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 p-2 rounded">
-        Generated tags for {genOp.generatedCount} bookmarks
+        {t("tags.generated", { count: genOp.generatedCount })}
       </p>
     {/if}
 
@@ -210,12 +210,12 @@
           onclick={() => (visibleTagCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          Show more tags ({allTags.length - visibleTagCount} remaining)
+          {t("tags.showMore", { count: allTags.length - visibleTagCount })}
         </button>
       {/if}
     {:else if !isGenerating}
       <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-        No tags yet. Click "AI Generate" to automatically tag your bookmarks.
+        {t("tags.empty")}
       </p>
     {/if}
   {/if}

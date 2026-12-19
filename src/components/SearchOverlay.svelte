@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "~/lib/i18n/index.svelte";
   import { sendMessage } from "~/lib/messaging";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -48,7 +49,7 @@
         bind:value={query}
         oninput={handleInput}
         onkeydown={handleKeydown}
-        placeholder="Search bookmarks..."
+        placeholder={t("search.placeholder")}
         class="w-full pl-8 pr-8 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
         use:focus
       />
@@ -58,7 +59,7 @@
       <button
         onclick={onclose}
         class="absolute right-2 top-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-        title="Close search"
+        title={t("search.close")}
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -90,14 +91,14 @@
             onclick={() => (visibleCount += PAGE_SIZE)}
             class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
           >
-            Show more ({results.length - visibleCount} remaining)
+            {t("common.showMore", { count: results.length - visibleCount })}
           </button>
         {/if}
       </div>
     {:else if query.trim()}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">No bookmarks found</p>
+      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">{t("search.none")}</p>
     {:else}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">Type to search your bookmarks</p>
+      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">{t("search.hint")}</p>
     {/if}
   </div>
 </div>

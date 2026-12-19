@@ -1,6 +1,7 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { t, formatDate } from "~/lib/i18n/index.svelte";
   import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
 
@@ -55,8 +56,8 @@
 
   function deleteBookmark(groupIndex: number, bookmarkId: string) {
     pendingConfirm = {
-      message: "Delete this bookmark? This cannot be undone.",
-      confirmLabel: "Delete",
+      message: t("duplicates.confirm.deleteOne"),
+      confirmLabel: t("common.delete"),
       destructive: true,
       action: async () => {
         pendingConfirm = null;
@@ -78,8 +79,8 @@
     const group = op.groups[groupIndex];
     const toDelete = group.bookmarks.slice(1).map((b) => b.id);
     pendingConfirm = {
-      message: `Delete ${toDelete.length} duplicate bookmark${toDelete.length > 1 ? "s" : ""} and keep only the newest?`,
-      confirmLabel: "Delete Rest",
+      message: t("duplicates.confirm.keepNewest", { count: toDelete.length }),
+      confirmLabel: t("duplicates.deleteRest"),
       destructive: true,
       action: async () => {
         pendingConfirm = null;
@@ -95,8 +96,8 @@
     const count = op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0);
     if (count === 0) return;
     pendingConfirm = {
-      message: `Delete ${count} duplicate bookmarks across ${op.groups.length} groups, keeping the newest in each?`,
-      confirmLabel: "Delete All",
+      message: t("duplicates.confirm.deleteAll", { count, groups: t("duplicates.groupCount", { count: op.groups.length }) }),
+      confirmLabel: t("common.deleteAll"),
       destructive: true,
       action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-duplicates" }); },
     };
@@ -111,8 +112,8 @@
     const keepId = group.folders[0].id;
     const duplicateIds = group.folders.slice(1).map((f) => f.id);
     pendingConfirm = {
-      message: `Merge ${duplicateIds.length} duplicate "${group.name}" folder${duplicateIds.length > 1 ? "s" : ""} into the original?`,
-      confirmLabel: "Merge",
+      message: t("duplicates.confirm.mergeGroup", { count: duplicateIds.length, name: group.name }),
+      confirmLabel: t("duplicates.merge"),
       destructive: false,
       action: async () => {
         pendingConfirm = null;
@@ -128,8 +129,8 @@
     const totalDups = op.folderGroups.reduce((sum, g) => sum + g.folders.length - 1, 0);
     if (totalDups === 0) return;
     pendingConfirm = {
-      message: `Merge all ${totalDups} duplicate folders across ${op.folderGroups.length} groups?`,
-      confirmLabel: "Merge All",
+      message: t("duplicates.confirm.mergeAll", { count: totalDups, groups: t("duplicates.groupCount", { count: op.folderGroups.length }) }),
+      confirmLabel: t("duplicates.mergeAll"),
       destructive: false,
       action: async () => {
         pendingConfirm = null;
@@ -156,17 +157,6 @@
     exporting = false;
   }
 
-  const typeLabels: Record<string, string> = {
-    exact: "Exact",
-    near: "Near",
-    title: "Title match",
-  };
-
-  function formatDate(ts?: number): string {
-    if (!ts) return "";
-    return new Date(ts).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-  }
-
   const typeColors: Record<string, string> = {
     exact: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
     near: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
@@ -179,42 +169,42 @@
 <div class="fill-root space-y-4">
   {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
-      Find duplicate bookmarks and folders.
+      {t("duplicates.intro")}
     </p>
     <button
       onclick={scan}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
     >
-      Scan for Duplicates
+      {t("duplicates.scan")}
     </button>
     {#if op.error}
       <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
-        <p class="font-medium">Scan failed</p>
+        <p class="font-medium">{t("duplicates.scanFailed")}</p>
         <p class="text-xs break-words">{op.error}</p>
       </div>
     {/if}
   {:else if op.status === "running"}
     <div class="flex flex-col items-center py-8 space-y-3">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Scanning for duplicates...</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">{t("duplicates.scanning")}</p>
     </div>
   {:else}
     <div class="grid grid-cols-4 gap-2 text-center">
       <div class="bg-red-50 dark:bg-red-900/30 rounded p-2">
         <p class="text-lg font-bold text-red-700 dark:text-red-400">{summary.exact}</p>
-        <p class="text-[10px] text-red-600 dark:text-red-500">Exact</p>
+        <p class="text-[10px] text-red-600 dark:text-red-500">{t("duplicates.type.exact")}</p>
       </div>
       <div class="bg-amber-50 dark:bg-amber-900/30 rounded p-2">
         <p class="text-lg font-bold text-amber-700 dark:text-amber-400">{summary.near}</p>
-        <p class="text-[10px] text-amber-600 dark:text-amber-500">Near</p>
+        <p class="text-[10px] text-amber-600 dark:text-amber-500">{t("duplicates.type.near")}</p>
       </div>
       <div class="bg-blue-50 dark:bg-blue-900/30 rounded p-2">
         <p class="text-lg font-bold text-blue-700 dark:text-blue-400">{summary.title}</p>
-        <p class="text-[10px] text-blue-600 dark:text-blue-500">Title</p>
+        <p class="text-[10px] text-blue-600 dark:text-blue-500">{t("duplicates.summary.title")}</p>
       </div>
       <div class="bg-purple-50 dark:bg-purple-900/30 rounded p-2">
         <p class="text-lg font-bold text-purple-700 dark:text-purple-400">{op.folderGroups.length}</p>
-        <p class="text-[10px] text-purple-600 dark:text-purple-500">Folders</p>
+        <p class="text-[10px] text-purple-600 dark:text-purple-500">{t("duplicates.summary.folders")}</p>
       </div>
     </div>
 
@@ -222,9 +212,9 @@
       <div class="flex items-center justify-between">
         <p class="text-xs text-gray-500 dark:text-gray-400">
           {#if isDeleting && op.deleteProgress}
-            Deleting duplicates... {op.deleteProgress.current}/{op.deleteProgress.total}
+            {t("duplicates.deleting", { current: op.deleteProgress.current, total: op.deleteProgress.total })}
           {:else}
-            {summary.total} duplicate bookmarks found across {op.groups.length} groups
+            {t("duplicates.found", { count: summary.total, groups: t("duplicates.groupCount", { count: op.groups.length }) })}
           {/if}
         </p>
         {#if !isDeleting}
@@ -255,7 +245,7 @@
             onclick={abortBulkDelete}
             class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
           >
-            Stop
+            {t("common.stop")}
           </button>
         </div>
       {:else if pendingConfirm}
@@ -271,7 +261,7 @@
           onclick={deleteAllDuplicates}
           class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
-          Delete All Duplicates (keep newest in each group)
+          {t("duplicates.deleteAllBtn")}
         </button>
       {/if}
     {/if}
@@ -281,14 +271,14 @@
         <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
           <div class="flex items-center justify-between mb-2">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {typeColors[group.type]}">
-              {typeLabels[group.type]}
+              {t(`duplicates.type.${group.type}`)}
             </span>
             {#if group.type === "exact" && !isDeleting}
               <button
                 onclick={() => keepOnlyFirst(gi)}
                 class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
               >
-                Keep newest, delete rest
+                {t("duplicates.keepNewest")}
               </button>
             {/if}
           </div>
@@ -302,7 +292,7 @@
                 <p class="text-sm text-gray-900 dark:text-gray-100 truncate">
                   {bookmark.title}
                   {#if bi === 0}
-                    <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">Newest</span>
+                    <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">{t("duplicates.newest")}</span>
                   {/if}
                 </p>
                 <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{bookmark.url}</p>
@@ -315,7 +305,7 @@
                   onclick={() => deleteBookmark(gi, bookmark.id)}
                   class="shrink-0 px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               {/if}
             </div>
@@ -324,7 +314,7 @@
       {/each}
       {#if op.groups.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          No duplicate bookmarks found.
+          {t("duplicates.none")}
         </p>
       {/if}
       {#if visibleGroupCount < op.groups.length}
@@ -332,7 +322,7 @@
           onclick={() => (visibleGroupCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          Show more groups ({op.groups.length - visibleGroupCount} remaining)
+          {t("duplicates.showMoreGroups", { count: op.groups.length - visibleGroupCount })}
         </button>
       {/if}
     </div>
@@ -341,14 +331,14 @@
       <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-            Duplicate Folders ({op.folderGroups.length})
+            {t("duplicates.foldersHeading", { count: op.folderGroups.length })}
           </h3>
           {#if !isDeleting}
             <button
               onclick={mergeAllFolderGroups}
               class="text-[10px] font-medium text-purple-600 dark:text-purple-400 hover:underline"
             >
-              Merge All
+              {t("duplicates.mergeAll")}
             </button>
           {/if}
         </div>
@@ -359,7 +349,7 @@
               <div class="flex items-center justify-between mb-2">
                 <div>
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
-                    Folder
+                    {t("duplicates.folderBadge")}
                   </span>
                   <span class="ml-1 text-xs font-medium text-gray-700 dark:text-gray-300">"{group.name}"</span>
                 </div>
@@ -368,12 +358,12 @@
                     onclick={() => mergeFolderGroup(fi)}
                     class="text-[10px] text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300"
                   >
-                    Merge into first
+                    {t("duplicates.mergeIntoFirst")}
                   </button>
                 {/if}
               </div>
               {#if group.parentPath}
-                <p class="text-[10px] text-gray-400 dark:text-gray-500 mb-1">in {group.parentPath}</p>
+                <p class="text-[10px] text-gray-400 dark:text-gray-500 mb-1">{t("duplicates.in", { path: group.parentPath })}</p>
               {/if}
               {#each group.folders as folder, bi}
                 <div
@@ -385,11 +375,11 @@
                     <p class="text-sm text-gray-900 dark:text-gray-100">
                       {folder.title}
                       {#if bi === 0}
-                        <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">Keep</span>
+                        <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">{t("duplicates.keep")}</span>
                       {/if}
                     </p>
                     <p class="text-[10px] text-gray-400 dark:text-gray-500">
-                      {folder.childCount} item{folder.childCount !== 1 ? "s" : ""}{#if folder.dateAdded} &middot; {formatDate(folder.dateAdded)}{/if}
+                      {t("duplicates.items", { count: folder.childCount })}{#if folder.dateAdded} &middot; {formatDate(folder.dateAdded)}{/if}
                     </p>
                   </div>
                 </div>
@@ -401,7 +391,7 @@
               onclick={() => (visibleFolderGroupCount += PAGE_SIZE)}
               class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
             >
-              Show more folder groups ({op.folderGroups.length - visibleFolderGroupCount} remaining)
+              {t("duplicates.showMoreFolderGroups", { count: op.folderGroups.length - visibleFolderGroupCount })}
             </button>
           {/if}
         </div>
@@ -410,7 +400,7 @@
 
     {#if op.groups.length === 0 && op.folderGroups.length === 0}
       <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-2">
-        Everything looks clean!
+        {t("duplicates.clean")}
       </p>
     {/if}
 
@@ -419,7 +409,7 @@
       disabled={isDeleting}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
     >
-      Back
+      {t("common.back")}
     </button>
   {/if}
 </div>

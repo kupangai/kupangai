@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "~/lib/i18n/index.svelte";
   interface Suggestion {
     bookmarkId: string;
     bookmarkTitle: string;
@@ -49,13 +50,13 @@
 <div class="fill-root space-y-3">
   <div class="flex items-center justify-between">
     <p class="text-sm text-gray-600 dark:text-gray-400">
-      {selectedCount} of {items.length} bookmarks selected to move
+      {t("organize.selectedToMove", { selected: selectedCount, total: items.length })}
     </p>
     <button
       onclick={toggleAll}
       class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
     >
-      {selectAll ? "Deselect All" : "Select All"}
+      {selectAll ? t("organize.deselectAll") : t("organize.selectAll")}
     </button>
   </div>
 
@@ -82,7 +83,7 @@
             </span>
             {#if item.isNewFolder}
               <span class="ml-1 inline-block px-1 py-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded text-[10px]">
-                new folder
+                {t("organize.newFolder")}
               </span>
             {/if}
           </p>
@@ -94,7 +95,7 @@
         onclick={() => (visibleCount += PAGE_SIZE)}
         class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
       >
-        Show more ({items.length - visibleCount} remaining)
+        {t("common.showMore", { count: items.length - visibleCount })}
       </button>
     {/if}
   </div>
@@ -105,13 +106,13 @@
       disabled={selectedCount === 0}
       class="flex-1 px-3 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
     >
-      Apply {selectedCount} moves
+      {t("organize.apply", { count: selectedCount })}
     </button>
     <button
       onclick={oncancel}
       class="px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
     >
-      Cancel
+      {t("common.cancel")}
     </button>
   </div>
 </div>
