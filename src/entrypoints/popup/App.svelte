@@ -71,6 +71,7 @@
     if (orgOp.status === "applying") ops.push({ label: "Moving bookmarks", tab: "organize" });
     if (healthStatus === "running") ops.push({ label: "Health check", tab: "health" });
     if (healthStatus === "deleting") ops.push({ label: "Deleting unhealthy bookmarks", tab: "health" });
+    if (healthStatus === "replacing") ops.push({ label: "Replacing with archives", tab: "health" });
     if (notesStatus === "running") ops.push({ label: "Generating notes", tab: "notes" });
     if (tagsStatus === "running") ops.push({ label: "Generating tags", tab: "tags" });
     if (duplicatesStatus === "running") ops.push({ label: "Scanning duplicates", tab: "duplicates" });
@@ -314,6 +315,7 @@
               <button
                 onclick={cleanEmptyFolders}
                 class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                title="Remove all empty bookmark folders"
               >
                 Clean Empty Folders
               </button>
@@ -323,6 +325,7 @@
             <button
               onclick={mergeDuplicateFolders}
               class="w-full px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              title="Combine folders with the same name into one"
             >
               Merge Duplicate Folders
             </button>

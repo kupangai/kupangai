@@ -73,12 +73,14 @@ export interface HealthItem {
   status: string;
   httpStatus?: number;
   error?: string;
+  waybackUrl?: string | null;
 }
 
 export interface HealthOperation {
-  status: OperationStatus | "deleting";
+  status: OperationStatus | "deleting" | "replacing";
   progress: SimpleProgress | null;
   deleteProgress: SimpleProgress | null;
+  replaceProgress: SimpleProgress | null;
   results: HealthItem[];
   error: string | null;
   startedAt: number | null;
@@ -89,6 +91,7 @@ const HEALTH_IDLE: HealthOperation = {
   status: "idle",
   progress: null,
   deleteProgress: null,
+  replaceProgress: null,
   results: [],
   error: null,
   startedAt: null,

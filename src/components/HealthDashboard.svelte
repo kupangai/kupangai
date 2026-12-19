@@ -7,6 +7,7 @@
     status: "idle",
     progress: null,
     deleteProgress: null,
+    replaceProgress: null,
     results: [],
     error: null,
     startedAt: null,
@@ -37,6 +38,10 @@
       : op.results.filter((r) => r.status === filter),
   );
 
+  let archiveAvailableCount = $derived(
+    op.results.filter((r) => r.waybackUrl).length,
+  );
+
   async function runCheck() {
     await sendMessage({ type: "run-health-check" });
   }
@@ -57,20 +62,23 @@
     }
   }
 
-  let waybackLoading = $state<Record<string, boolean>>({});
-  let waybackUrls = $state<Record<string, string | null>>({});
+  async function replaceWithArchive(bookmarkId: string, waybackUrl: string) {
+    await sendMessage({ type: "replace-with-archive", bookmarkId, waybackUrl });
+  }
 
-  async function findWayback(url: string, bookmarkId: string) {
-    waybackLoading[bookmarkId] = true;
-    const res = await sendMessage({ type: "check-wayback", url });
-    if (res.ok && "data" in res) {
-      waybackUrls[bookmarkId] =
-        (res.data as { waybackUrl: string | null }).waybackUrl;
-    }
-    waybackLoading[bookmarkId] = false;
+  async function replaceAllWithArchive() {
+    if (archiveAvailableCount === 0) return;
+    if (!confirm(`Replace ${archiveAvailableCount} broken bookmark${archiveAvailableCount > 1 ? "s" : ""} with their archived versions? This cannot be undone.`)) return;
+    await sendMessage({ type: "replace-all-with-archive" });
+  }
+
+  async function abortBulkReplace() {
+    await sendMessage({ type: "abort-operation", operation: "health-replace" });
   }
 
   let isDeleting = $derived(op.status === "deleting");
+  let isReplacing = $derived(op.status === "replacing");
+  let isBusy = $derived(isDeleting || isReplacing);
 
   let deletableCount = $derived(
     op.results.filter((r) => r.status === "broken" || r.status === "error" || r.status === "timeout").length,
@@ -127,6 +135,7 @@
     <button
       onclick={runCheck}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
+      title="Check all bookmark URLs for broken links"
     >
       Run Health Check
     </button>
@@ -157,6 +166,7 @@
         <button
           onclick={abort}
           class="mt-2 px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+          title="Stop the health check"
         >
           Cancel
         </button>
@@ -207,13 +217,13 @@
           onclick={() => exportReport("csv")}
           disabled={exporting}
           class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title="Export as CSV"
+          title="Export health report as CSV"
         >CSV</button>
         <button
           onclick={() => exportReport("json")}
           disabled={exporting}
           class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-          title="Export as JSON"
+          title="Export health report as JSON"
         >JSON</button>
       </div>
     </div>
@@ -232,17 +242,51 @@
         <button
           onclick={abortBulkDelete}
           class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          title="Stop the bulk deletion"
         >
           Stop
         </button>
       </div>
-    {:else if deletableCount > 0}
-      <button
-        onclick={filter === "all" ? deleteAllUnhealthy : deleteFiltered}
-        class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-      >
-        Delete All {filter === "all" ? "Broken/Error/Timeout" : filteredResults.length + " " + filter} Bookmarks
-      </button>
+    {:else if isReplacing && op.replaceProgress}
+      <div class="space-y-2">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Replacing with archives... {op.replaceProgress.current}/{op.replaceProgress.total}
+        </p>
+        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+          <div
+            class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300"
+            style="width: {op.replaceProgress.total > 0 ? (op.replaceProgress.current / op.replaceProgress.total) * 100 : 0}%"
+          ></div>
+        </div>
+        <button
+          onclick={abortBulkReplace}
+          class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          title="Stop the bulk replacement"
+        >
+          Stop
+        </button>
+      </div>
+    {:else}
+      <div class="flex gap-2">
+        {#if deletableCount > 0}
+          <button
+            onclick={filter === "all" ? deleteAllUnhealthy : deleteFiltered}
+            class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+            title="Permanently delete these broken bookmarks"
+          >
+            Delete {filter === "all" ? "Broken" : filteredResults.length + " " + filter}
+          </button>
+        {/if}
+        {#if archiveAvailableCount > 0}
+          <button
+            onclick={replaceAllWithArchive}
+            class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
+            title="Replace all broken URLs with their Wayback Machine archived versions"
+          >
+            Replace {archiveAvailableCount} with Archive
+          </button>
+        {/if}
+      </div>
     {/if}
 
     <div class="max-h-[280px] overflow-y-auto space-y-1">
@@ -261,42 +305,42 @@
                 {item.httpStatus ? ` (${item.httpStatus})` : ""}
               </span>
             </div>
-            {#if !isDeleting}
+            {#if !isBusy}
               <div class="flex gap-1 shrink-0">
-                {#if item.status === "broken" || item.status === "error"}
+                {#if item.waybackUrl}
                   <button
-                    onclick={() => findWayback(item.bookmarkUrl, item.bookmarkId)}
-                    disabled={waybackLoading[item.bookmarkId]}
-                    class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-                    title="Find archived version"
+                    onclick={() => replaceWithArchive(item.bookmarkId, item.waybackUrl)}
+                    class="px-2 py-1 text-[10px] rounded border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
+                    title="Replace this bookmark's URL with the Wayback Machine archived version"
                   >
-                    {waybackLoading[item.bookmarkId] ? "..." : "Archive"}
+                    Replace
                   </button>
                 {/if}
                 <button
                   onclick={() => deleteBookmark(item.bookmarkId)}
                   class="px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-                  title="Delete bookmark"
+                  title="Delete this bookmark permanently"
                 >
                   Delete
                 </button>
               </div>
             {/if}
           </div>
-          {#if waybackUrls[item.bookmarkId] !== undefined}
+          {#if item.waybackUrl}
             <div class="mt-1 text-xs">
-              {#if waybackUrls[item.bookmarkId]}
-                <a
-                  href={waybackUrls[item.bookmarkId]}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-indigo-600 dark:text-indigo-400 underline"
-                >
-                  View archived version
-                </a>
-              {:else}
-                <span class="text-gray-400 dark:text-gray-500">No archive found</span>
-              {/if}
+              <a
+                href={item.waybackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-indigo-600 dark:text-indigo-400 underline"
+                title="Open the archived version in a new tab"
+              >
+                Archived version available
+              </a>
+            </div>
+          {:else if item.waybackUrl === null && (item.status === "broken" || item.status === "error")}
+            <div class="mt-1 text-xs">
+              <span class="text-gray-400 dark:text-gray-500">No archive found</span>
             </div>
           {/if}
         </div>
@@ -310,8 +354,9 @@
 
     <button
       onclick={reset}
-      disabled={isDeleting}
+      disabled={isBusy}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+      title="Return to the initial health check screen"
     >
       Back
     </button>

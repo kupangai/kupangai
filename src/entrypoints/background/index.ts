@@ -416,6 +416,7 @@ async function runHealthCheckInBackground() {
     status: "running",
     progress: null,
     deleteProgress: null,
+    replaceProgress: null,
     results: [],
     error: null,
     startedAt: Date.now(),
@@ -441,6 +442,7 @@ async function runHealthCheckInBackground() {
             status: "running",
             progress: { current: checked, total },
             deleteProgress: null,
+            replaceProgress: null,
             results: partialResults,
             error: null,
             startedAt: null,
@@ -471,22 +473,67 @@ async function runHealthCheckInBackground() {
       status: "done",
       progress: { current: results.length, total: results.length },
       deleteProgress: null,
+      replaceProgress: null,
       results: serialized,
       error: null,
       startedAt: null,
     });
+
+    // Second pass: fetch Wayback URLs for broken/error bookmarks
+    const unhealthy = serialized.filter(
+      (r) => r.status === "broken" || r.status === "error",
+    );
+    if (unhealthy.length > 0 && !isAborted("health")) {
+      await fetchWaybackUrls(serialized, unhealthy);
+    }
   } catch (e) {
     if (!isAborted("health")) {
       await healthOp.set({
         status: "error",
         progress: null,
         deleteProgress: null,
+        replaceProgress: null,
         results: [],
         error: e instanceof Error ? e.message : "Health check failed",
         startedAt: null,
       });
     }
   }
+}
+
+async function fetchWaybackUrls(allResults: HealthItem[], unhealthy: HealthItem[]) {
+  const waybackMap = new Map<string, string | null>();
+  const queue = [...unhealthy];
+  let checked = 0;
+
+  async function worker() {
+    while (queue.length > 0) {
+      if (isAborted("health")) return;
+      const item = queue.shift()!;
+      const waybackUrl = await checkWayback(item.bookmarkUrl);
+      waybackMap.set(item.bookmarkId, waybackUrl);
+      checked++;
+
+      if (checked % 5 === 0 || queue.length === 0) {
+        if (isAborted("health")) return;
+        const updated = allResults.map((r) =>
+          waybackMap.has(r.bookmarkId) ? { ...r, waybackUrl: waybackMap.get(r.bookmarkId) } : r,
+        );
+        await healthOp.set({
+          status: "done",
+          progress: { current: allResults.length, total: allResults.length },
+          deleteProgress: null,
+          replaceProgress: null,
+          results: updated,
+          error: null,
+          startedAt: null,
+        });
+      }
+    }
+  }
+
+  const workers = Array.from({ length: 5 }, () => worker());
+  await Promise.all(workers);
 }
 
 async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
@@ -499,6 +546,7 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
     ...current,
     status: "deleting",
     deleteProgress: { current: 0, total: toDelete.length },
+    replaceProgress: null,
   });
 
   const deletedIds = new Set<string>();
@@ -519,6 +567,7 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
         status: "deleting",
         progress: current.progress,
         deleteProgress: { current: deletedIds.size, total: toDelete.length },
+        replaceProgress: null,
         results: remaining,
         error: null,
         startedAt: null,
@@ -533,6 +582,7 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
         status: "done",
         progress: current.progress,
         deleteProgress: null,
+        replaceProgress: null,
         results: remaining,
         error: null,
         startedAt: null,
@@ -545,8 +595,87 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
         status: "error",
         progress: current.progress,
         deleteProgress: null,
+        replaceProgress: null,
         results: remaining,
         error: e instanceof Error ? e.message : "Bulk deletion failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runBulkReplaceWithArchiveInBackground() {
+  abortFlags.delete("health-replace");
+  const current = await healthOp.get();
+  const toReplace = current.results.filter((r) => r.waybackUrl);
+  if (toReplace.length === 0) return;
+
+  await healthOp.set({
+    ...current,
+    status: "replacing",
+    replaceProgress: { current: 0, total: toReplace.length },
+    deleteProgress: null,
+  });
+
+  let replaced = 0;
+  const replacedIds = new Set<string>();
+
+  try {
+    for (let i = 0; i < toReplace.length; i++) {
+      if (isAborted("health-replace")) break;
+      const item = toReplace[i]!;
+      try {
+        await browser.bookmarks.update(item.bookmarkId, { url: item.waybackUrl! });
+        replacedIds.add(item.bookmarkId);
+        replaced++;
+      } catch {}
+
+      if (isAborted("health-replace")) break;
+      if ((i + 1) % 10 === 0 || i === toReplace.length - 1) {
+        const updated = current.results.map((r) =>
+          replacedIds.has(r.bookmarkId)
+            ? { ...r, status: "alive", bookmarkUrl: r.waybackUrl!, waybackUrl: null }
+            : r,
+        );
+        await healthOp.set({
+          status: "replacing",
+          progress: current.progress,
+          deleteProgress: null,
+          replaceProgress: { current: i + 1, total: toReplace.length },
+          results: updated,
+          error: null,
+          startedAt: null,
+        });
+      }
+    }
+
+    if (!isAborted("health-replace")) {
+      const updated = current.results.map((r) =>
+        replacedIds.has(r.bookmarkId)
+          ? { ...r, status: "alive", bookmarkUrl: r.waybackUrl!, waybackUrl: null }
+          : r,
+      );
+      const broken = updated.filter((r) => r.status === "broken" || r.status === "error");
+      await updateBadge(broken.length);
+      await healthOp.set({
+        status: "done",
+        progress: current.progress,
+        deleteProgress: null,
+        replaceProgress: null,
+        results: updated,
+        error: null,
+        startedAt: null,
+      });
+    }
+  } catch (e) {
+    if (!isAborted("health-replace")) {
+      await healthOp.set({
+        status: "error",
+        progress: current.progress,
+        deleteProgress: null,
+        replaceProgress: null,
+        results: current.results,
+        error: e instanceof Error ? e.message : "Bulk replace failed",
         startedAt: null,
       });
     }
@@ -1668,6 +1797,29 @@ async function handleMessage(
       return { ok: true, data: { started: true } };
     }
 
+    case "replace-with-archive": {
+      try {
+        await browser.bookmarks.update(message.bookmarkId, { url: message.waybackUrl });
+        const current = await healthOp.get();
+        const updated = current.results.map((r) =>
+          r.bookmarkId === message.bookmarkId
+            ? { ...r, status: "alive", bookmarkUrl: message.waybackUrl, waybackUrl: null }
+            : r,
+        );
+        const broken = updated.filter((r) => r.status === "broken" || r.status === "error");
+        await updateBadge(broken.length);
+        await healthOp.set({ ...current, results: updated });
+        return { ok: true, message: "Bookmark URL replaced with archive" };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Replace failed" };
+      }
+    }
+
+    case "replace-all-with-archive": {
+      runBulkReplaceWithArchiveInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
     case "run-generate-notes": {
       runGenerateNotesInBackground();
       return { ok: true, data: { started: true } };
@@ -1726,6 +1878,7 @@ async function handleMessage(
         case "apply": await organizeOp.reset(); break;
         case "health": await healthOp.reset(); break;
         case "health-delete": break;
+        case "health-replace": break;
         case "notes": await notesOp.reset(); break;
         case "tags": await tagsOp.reset(); break;
         case "duplicates": await duplicatesOp.reset(); break;
