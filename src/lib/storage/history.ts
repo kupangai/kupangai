@@ -1,4 +1,6 @@
 import { storage } from "wxt/utils/storage";
+import { getLocale, tr } from "~/lib/i18n/background";
+import { describeAction } from "~/lib/i18n/actions";
 
 const MAX_HISTORY = 100;
 
@@ -8,7 +10,9 @@ export interface ActionEntry {
   id: string;
   type: ActionType;
   timestamp: number;
-  description: string;
+  description?: string;
+  targetFolder?: string;
+  auto?: boolean;
   bookmarkId: string;
   title: string;
   url?: string;
@@ -37,7 +41,7 @@ export const historyStorage = {
   async undo(): Promise<{ ok: boolean; message: string }> {
     const entries = await this.getAll();
     if (entries.length === 0) {
-      return { ok: false, message: "Nothing to undo" };
+      return { ok: false, message: await tr("history.nothing") };
     }
 
     const entry = entries[0]!;
@@ -62,11 +66,11 @@ export const historyStorage = {
 
       entries.shift();
       await storage.setItem("local:actionHistory", entries);
-      return { ok: true, message: `Undone: ${entry.description}` };
+      return { ok: true, message: await tr("history.undone", { action: describeAction(await getLocale(), entry) }) };
     } catch (e) {
       return {
         ok: false,
-        message: e instanceof Error ? e.message : "Undo failed",
+        message: e instanceof Error ? e.message : await tr("dashboard.undoFailed"),
       };
     }
   },

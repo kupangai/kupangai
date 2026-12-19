@@ -42,11 +42,14 @@ import {
   type DuplicateFolderGroupData,
 } from "~/lib/storage/operation";
 import type { MessageRequest } from "~/lib/messaging";
+import { tr } from "~/lib/i18n/background";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
 const AUTO_ORGANIZE_RETRY_ALARM = "auto-organize-retry";
 const ROOT_FOLDER_IDS = new Set(["0", "1", "2", "3", "toolbar_____", "menu________", "unfiled_____", "mobile______"]);
-const PREMIUM_REQUIRED = { ok: false, error: "This feature requires a Kupangai Pro license. Go to Settings to activate." } as const;
+async function premiumRequired() {
+  return { ok: false, error: await tr("error.premiumRequired") } as const;
+}
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
@@ -112,7 +115,7 @@ async function autoOrganizeSingle(
   url: string,
   config: Awaited<ReturnType<typeof settingsStorage.get>>,
 ) {
-  if (!config) throw new Error("No AI provider configured");
+  if (!config) throw new Error(await tr("error.noProvider"));
 
   const tree = await getFullTree();
   const folders = extractFolders(tree);
@@ -130,7 +133,8 @@ async function autoOrganizeSingle(
 
   await historyStorage.push({
     type: "move",
-    description: `Auto-organized "${title}" → ${suggestedFolder}`,
+    targetFolder: suggestedFolder,
+    auto: true,
     bookmarkId,
     title,
     url,
@@ -253,7 +257,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
 
   try {
     const config = await settingsStorage.get();
-    if (!config) throw new Error("No AI provider configured");
+    if (!config) throw new Error(await tr("error.noProvider"));
     const orgSettings = await organizationSettingsStorage.get();
 
     const tree = await getFullTree();
@@ -371,7 +375,7 @@ async function runApplySuggestionsInBackground(
 
         await historyStorage.push({
           type: "move",
-          description: `Moved "${bm.title}" → ${s.targetFolder}`,
+          targetFolder: s.targetFolder,
           bookmarkId: s.bookmarkId,
           title: bm.title ?? "",
           url: bm.url,
@@ -701,11 +705,11 @@ async function runGenerateNotesInBackground() {
 
   try {
     if (!(await isPremiumActive())) {
-      await notesOp.set({ status: "error", progress: null, generatedCount: 0, error: PREMIUM_REQUIRED.error, startedAt: null });
+      await notesOp.set({ status: "error", progress: null, generatedCount: 0, error: (await premiumRequired()).error, startedAt: null });
       return;
     }
     const config = await settingsStorage.get();
-    if (!config) throw new Error("No AI provider configured");
+    if (!config) throw new Error(await tr("error.noProvider"));
 
     const tree = await getFullTree();
     const allBookmarks = flattenBookmarks(tree);
@@ -784,11 +788,11 @@ async function runGenerateTagsInBackground() {
 
   try {
     if (!(await isPremiumActive())) {
-      await tagsOp.set({ status: "error", progress: null, generatedCount: 0, error: PREMIUM_REQUIRED.error, startedAt: null });
+      await tagsOp.set({ status: "error", progress: null, generatedCount: 0, error: (await premiumRequired()).error, startedAt: null });
       return;
     }
     const config = await settingsStorage.get();
-    if (!config) throw new Error("No AI provider configured");
+    if (!config) throw new Error(await tr("error.noProvider"));
 
     const tree = await getFullTree();
     const allBookmarks = flattenBookmarks(tree);
@@ -1233,7 +1237,7 @@ async function handleMessage(
     case "ai-chat": {
       const config = await settingsStorage.get();
       if (!config) {
-        return { ok: false, error: "No AI provider configured" };
+        return { ok: false, error: await tr("error.noProvider") };
       }
       const provider = createProvider(config);
       try {
@@ -1264,11 +1268,11 @@ async function handleMessage(
 
     case "organize-bookmarks": {
       if (message.mode === "all" && !(await isPremiumActive())) {
-        return { ...PREMIUM_REQUIRED };
+        return await premiumRequired();
       }
       const config = await settingsStorage.get();
       if (!config) {
-        return { ok: false, error: "No AI provider configured. Go to Settings first." };
+        return { ok: false, error: await tr("error.noProviderSettings") };
       }
       runOrganizeInBackground(message.mode);
       return { ok: true, data: { started: true } };
@@ -1387,7 +1391,6 @@ async function handleMessage(
             await browser.bookmarks.remove(id);
             await historyStorage.push({
               type: "delete",
-              description: `Deleted "${bm.title}"`,
               bookmarkId: id,
               title: bm.title ?? "",
               url: bm.url,
@@ -1511,10 +1514,10 @@ async function handleMessage(
     }
 
     case "generate-notes": {
-      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
+      if (!(await isPremiumActive())) return await premiumRequired();
       const config = await settingsStorage.get();
       if (!config) {
-        return { ok: false, error: "No AI provider configured" };
+        return { ok: false, error: await tr("error.noProvider") };
       }
       try {
         const bookmarkData: { id: string; title: string; url: string }[] = [];
@@ -1584,7 +1587,7 @@ async function handleMessage(
     }
 
     case "export-health": {
-      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
+      if (!(await isPremiumActive())) return await premiumRequired();
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
@@ -1621,7 +1624,7 @@ async function handleMessage(
     }
 
     case "export-duplicates": {
-      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
+      if (!(await isPremiumActive())) return await premiumRequired();
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
@@ -1655,10 +1658,10 @@ async function handleMessage(
     }
 
     case "generate-tags": {
-      if (!(await isPremiumActive())) return { ...PREMIUM_REQUIRED };
+      if (!(await isPremiumActive())) return await premiumRequired();
       const config = await settingsStorage.get();
       if (!config) {
-        return { ok: false, error: "No AI provider configured" };
+        return { ok: false, error: await tr("error.noProvider") };
       }
       try {
         const bookmarkData: { id: string; title: string; url: string }[] = [];
@@ -1732,9 +1735,9 @@ async function handleMessage(
           status: "active",
           validatedAt: Date.now(),
         });
-        return { ok: true, message: "License activated!" };
+        return { ok: true, message: await tr("license.activated") };
       }
-      return { ok: false, error: result.error ?? "Invalid license key" };
+      return { ok: false, error: result.error ?? (await tr("license.invalid")) };
     }
 
     case "get-license-status": {
@@ -1752,7 +1755,7 @@ async function handleMessage(
 
     case "clear-license": {
       await clearLicense();
-      return { ok: true, message: "License removed" };
+      return { ok: true, message: await tr("license.removed") };
     }
 
     case "get-organize-status": {

@@ -7,7 +7,9 @@
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import { sendMessage } from "~/lib/messaging";
-  import { t } from "~/lib/i18n/index.svelte";
+  import { t, currentLocale } from "~/lib/i18n/index.svelte";
+  import { describeAction } from "~/lib/i18n/actions";
+  import type { ActionEntry } from "~/lib/storage/history";
   import {
     organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, mergeFoldersOp, autoOrganizeRetryQueue,
     type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation, type MergeFoldersOperation,
@@ -90,12 +92,13 @@
   // Undo state
   let undoLoading = $state(false);
   let undoMessage = $state("");
-  let lastAction = $state<{ description: string; timestamp: number } | null>(null);
+  let lastAction = $state<ActionEntry | null>(null);
+  let lastActionLabel = $derived(lastAction ? describeAction(currentLocale(), lastAction) : "");
 
   async function loadLastAction() {
     const res = await sendMessage({ type: "get-history" });
     if (res.ok && "data" in res) {
-      const entries = (res.data as { entries: { description: string; timestamp: number }[] }).entries;
+      const entries = (res.data as { entries: ActionEntry[] }).entries;
       lastAction = entries.length > 0 ? entries[0]! : null;
     }
   }
@@ -338,13 +341,13 @@
                 onclick={undoLast}
                 disabled={undoLoading}
                 class="flex-1 min-w-0 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 text-left overflow-hidden"
-                title={lastAction.description}
+                title={lastActionLabel}
               >
                 {#if undoLoading}
                   {t("dashboard.undoing")}
                 {:else}
                   <span class="block">{t("dashboard.undo")}</span>
-                  <span class="block text-[10px] text-gray-400 dark:text-gray-500 truncate">{lastAction.description}</span>
+                  <span class="block text-[10px] text-gray-400 dark:text-gray-500 truncate">{lastActionLabel}</span>
                 {/if}
               </button>
             {/if}

@@ -4,6 +4,7 @@ import {
   resolveLocale,
   translate,
   type LanguagePref,
+  type Locale,
   type Params,
 } from "./core";
 import type { MessageKey } from "./locales/en";
@@ -16,6 +17,10 @@ languageStorage.watch((v) => (pref = v ?? "auto"));
 
 export function t(key: MessageKey, params?: Params): string {
   return translate(locale, key, params);
+}
+
+export function currentLocale(): Locale {
+  return locale;
 }
 
 export function formatDate(ts?: number): string {
