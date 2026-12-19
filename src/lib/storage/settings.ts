@@ -62,3 +62,19 @@ export const healthCheckSettingsStorage = {
     await storage.setItem("local:healthCheckSettings", settings);
   },
 };
+
+export type LanguagePreference = "auto" | "en" | "fr";
+
+export const languageStorage = {
+  async get(): Promise<LanguagePreference> {
+    return (await storage.getItem<LanguagePreference>("local:language")) ?? "auto";
+  },
+
+  async set(language: LanguagePreference): Promise<void> {
+    await storage.setItem("local:language", language);
+  },
+
+  watch(cb: (language: LanguagePreference | null) => void): () => void {
+    return storage.watch<LanguagePreference>("local:language", cb);
+  },
+};

@@ -7,6 +7,8 @@
     type HealthCheckSettings,
   } from "~/lib/storage/settings";
   import { sendMessage } from "~/lib/messaging";
+  import { t, getLanguagePref, setLanguage } from "~/lib/i18n/index.svelte";
+  import type { LanguagePref } from "~/lib/i18n/core";
 
   let orgSettings: OrganizationSettings = $state({
     autoOrganize: false,
@@ -118,6 +120,24 @@
     {/if}
 
     <div class="space-y-6">
+      <!-- Language -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="p-6 space-y-2">
+          <label for="language" class="text-sm font-semibold">{t("language.label")}</label>
+          <select
+            id="language"
+            value={getLanguagePref()}
+            onchange={(e) => setLanguage(e.currentTarget.value as LanguagePref)}
+            class="block w-full"
+          >
+            <option value="auto">{t("language.auto")}</option>
+            <option value="en">{t("language.en")}</option>
+            <option value="fr">{t("language.fr")}</option>
+          </select>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{t("language.description")}</p>
+        </div>
+      </section>
+
       <!-- AI Provider -->
       <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
         <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
