@@ -35,6 +35,7 @@
   }
 
   async function deleteBookmark(groupIndex: number, bookmarkId: string) {
+    if (!confirm("Delete this bookmark? This cannot be undone.")) return;
     const res = await sendMessage({
       type: "delete-bookmarks",
       ids: [bookmarkId],
@@ -56,6 +57,7 @@
   async function keepOnlyFirst(groupIndex: number) {
     const group = op.groups[groupIndex];
     const toDelete = group.bookmarks.slice(1).map((b) => b.id);
+    if (!confirm(`Delete ${toDelete.length} duplicate bookmark${toDelete.length > 1 ? "s" : ""} and keep only the first? This cannot be undone.`)) return;
     const res = await sendMessage({
       type: "delete-bookmarks",
       ids: toDelete,

@@ -160,6 +160,7 @@
   }
 
   async function cleanEmptyFolders() {
+    if (!confirm("Remove all empty bookmark folders? This cannot be undone.")) return;
     cleanLoading = true;
     cleanMessage = "";
     const res = await sendMessage({ type: "clean-empty-folders" });

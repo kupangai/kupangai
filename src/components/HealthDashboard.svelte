@@ -49,6 +49,7 @@
   }
 
   async function deleteBookmark(id: string) {
+    if (!confirm("Delete this bookmark? This cannot be undone.")) return;
     const res = await sendMessage({ type: "delete-bookmarks", ids: [id] });
     if (res.ok) {
       op = { ...op, results: op.results.filter((r) => r.bookmarkId !== id) };

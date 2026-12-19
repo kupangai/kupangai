@@ -216,6 +216,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
         orgSettings.allowNewFolders,
       );
       const response = await provider.chat(prompt);
+      if (isAborted("organize")) return;
       const suggestions = parseAIResponse(response, batch, folderPaths);
 
       for (const s of suggestions) {
@@ -241,9 +242,11 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
         totalItems: bookmarks.length,
       };
       op.suggestions = allSuggestions;
+      if (isAborted("organize")) return;
       await organizeOp.set({ ...op });
     }
 
+    if (isAborted("organize")) return;
     await organizeOp.set({
       ...op,
       status: "preview",
@@ -283,6 +286,7 @@ async function runHealthCheckInBackground() {
       5,
       healthSettings.timeoutMs,
       async (checked, total) => {
+        if (isAborted("health")) return;
         if (checked - lastFlush >= 10 || checked === total) {
           lastFlush = checked;
           await healthOp.set({
@@ -373,6 +377,7 @@ async function runGenerateNotesInBackground() {
       const batch = batches[i]!;
       const prompt = buildNotesPrompt(batch);
       const response = await provider.chat(prompt);
+      if (isAborted("notes")) return;
       const jsonMatch = response.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed: Record<string, string> = JSON.parse(jsonMatch[0]);
@@ -380,6 +385,7 @@ async function runGenerateNotesInBackground() {
         totalGenerated += Object.keys(parsed).length;
       }
 
+      if (isAborted("notes")) return;
       await notesOp.set({
         status: "running",
         progress: {
@@ -394,6 +400,7 @@ async function runGenerateNotesInBackground() {
       });
     }
 
+    if (isAborted("notes")) return;
     await notesOp.set({
       status: "done",
       progress: null,
@@ -455,6 +462,7 @@ async function runGenerateTagsInBackground() {
       const batch = batches[i]!;
       const prompt = buildTagsPrompt(batch, existingTags);
       const response = await provider.chat(prompt);
+      if (isAborted("tags")) return;
       const jsonMatch = response.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed: Record<string, string[]> = JSON.parse(jsonMatch[0]);
@@ -462,6 +470,7 @@ async function runGenerateTagsInBackground() {
         totalGenerated += Object.keys(parsed).length;
       }
 
+      if (isAborted("tags")) return;
       await tagsOp.set({
         status: "running",
         progress: {
@@ -476,6 +485,7 @@ async function runGenerateTagsInBackground() {
       });
     }
 
+    if (isAborted("tags")) return;
     const MAX_UNIQUE_TAGS = 50;
     const allowedTags = new Set(existingTags);
     for (const tags of Object.values(allTags)) {
@@ -537,6 +547,7 @@ async function runDuplicatesScanInBackground() {
       })),
     }));
 
+    if (isAborted("duplicates")) return;
     await duplicatesOp.set({
       status: "done",
       groups: serialized,
@@ -544,12 +555,14 @@ async function runDuplicatesScanInBackground() {
       startedAt: null,
     });
   } catch (e) {
-    await duplicatesOp.set({
-      status: "error",
-      groups: [],
-      error: e instanceof Error ? e.message : "Duplicate scan failed",
-      startedAt: null,
-    });
+    if (!isAborted("duplicates")) {
+      await duplicatesOp.set({
+        status: "error",
+        groups: [],
+        error: e instanceof Error ? e.message : "Duplicate scan failed",
+        startedAt: null,
+      });
+    }
   }
 }
 
