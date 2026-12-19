@@ -43,10 +43,11 @@ export type MessageRequest =
   | { type: "run-clean-folders" }
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }
+  | { type: "run-apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }
   | { type: "get-auto-organize-retry-queue" }
   | { type: "clear-auto-organize-retry-queue" }
   | { type: "retry-auto-organize-now" }
-  | { type: "abort-operation"; operation: "organize" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" };
+  | { type: "abort-operation"; operation: "organize" | "apply" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

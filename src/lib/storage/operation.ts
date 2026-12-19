@@ -30,6 +30,7 @@ export interface OrganizeSuggestion {
 export interface OrganizeOperation {
   status: "idle" | "analyzing" | "preview" | "applying" | "done" | "error";
   progress: BatchProgress | null;
+  applyProgress: SimpleProgress | null;
   suggestions: OrganizeSuggestion[];
   result: { moved: number; errors: string[] } | null;
   error: string | null;
@@ -40,6 +41,7 @@ const ORGANIZE_KEY = "local:organize-operation";
 const ORGANIZE_IDLE: OrganizeOperation = {
   status: "idle",
   progress: null,
+  applyProgress: null,
   suggestions: [],
   result: null,
   error: null,

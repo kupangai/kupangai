@@ -64,6 +64,7 @@
   let runningOps = $derived.by(() => {
     const ops: RunningOp[] = [];
     if (orgOp.status === "analyzing") ops.push({ label: "Organizing", tab: "organize" });
+    if (orgOp.status === "applying") ops.push({ label: "Moving bookmarks", tab: "organize" });
     if (healthStatus === "running") ops.push({ label: "Health check", tab: "health" });
     if (notesStatus === "running") ops.push({ label: "Generating notes", tab: "notes" });
     if (tagsStatus === "running") ops.push({ label: "Generating tags", tab: "tags" });
@@ -85,6 +86,7 @@
   let orgOp = $state<OrganizeOperation>({
     status: "idle",
     progress: null,
+    applyProgress: null,
     suggestions: [],
     result: null,
     error: null,
@@ -96,8 +98,10 @@
   let suggestions = $derived(orgOp.suggestions);
   let orgResult = $derived(orgOp.result);
   let orgProgress = $derived(orgOp.progress);
+  let applyProgress = $derived(orgOp.applyProgress);
 
   const unwatchOperation = organizeOp.watch((op) => {
+    if (op.status === "done" && orgOp.status === "applying") loadDashboard();
     orgOp = op;
   });
 
@@ -138,17 +142,7 @@
   async function applySuggestions(
     selected: { bookmarkId: string; targetFolder: string }[],
   ) {
-    orgOp = { ...orgOp, status: "applying" };
-    const res = await sendMessage({
-      type: "apply-suggestions",
-      suggestions: selected,
-    });
-
-    if (res.ok && "data" in res) {
-      const result = res.data as { moved: number; errors: string[] };
-      orgOp = { ...orgOp, status: "done", result };
-    }
-    loadDashboard();
+    await sendMessage({ type: "run-apply-suggestions", suggestions: selected });
   }
 
   async function undoLast() {
@@ -469,11 +463,32 @@
               </button>
             {/if}
           {:else if orgState === "applying"}
-            <div class="flex flex-col items-center py-8 space-y-3">
+            <div class="flex flex-col items-center py-6 space-y-4">
               <div
                 class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"
               ></div>
-              <p class="text-sm text-gray-500 dark:text-gray-400">Moving bookmarks...</p>
+              <div class="text-center space-y-1">
+                <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Moving bookmarks...
+                </p>
+                {#if applyProgress}
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {applyProgress.current} / {applyProgress.total} moved
+                  </p>
+                  <div class="w-48 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 mt-2">
+                    <div
+                      class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                      style="width: {applyProgress.total > 0 ? (applyProgress.current / applyProgress.total) * 100 : 0}%"
+                    ></div>
+                  </div>
+                {/if}
+                <button
+                  onclick={() => sendMessage({ type: "abort-operation", operation: "apply" })}
+                  class="mt-2 px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           {:else if orgState === "done"}
             <div class="space-y-3">

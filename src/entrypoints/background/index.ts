@@ -330,6 +330,84 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
   }
 }
 
+async function runApplySuggestionsInBackground(
+  suggestions: { bookmarkId: string; targetFolder: string }[],
+) {
+  abortFlags.delete("apply");
+  const op = await organizeOp.get();
+  await organizeOp.set({
+    ...op,
+    status: "applying",
+    applyProgress: { current: 0, total: suggestions.length },
+    result: null,
+  });
+
+  try {
+    const tree = await getFullTree();
+    const folders = extractFolders(tree);
+    let moved = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < suggestions.length; i++) {
+      if (isAborted("apply")) break;
+      const s = suggestions[i]!;
+      try {
+        const [bm] = await browser.bookmarks.get(s.bookmarkId);
+        if (!bm) continue;
+        const originalParentId = bm.parentId ?? "1";
+        const originalIndex = bm.index;
+
+        const folderId = await ensureFolderExists(s.targetFolder, folders);
+        await browser.bookmarks.move(s.bookmarkId, { parentId: folderId });
+
+        await historyStorage.push({
+          type: "move",
+          description: `Moved "${bm.title}" → ${s.targetFolder}`,
+          bookmarkId: s.bookmarkId,
+          title: bm.title ?? "",
+          url: bm.url,
+          originalParentId,
+          originalIndex,
+        });
+        moved++;
+      } catch (e) {
+        errors.push(
+          `Failed to move bookmark ${s.bookmarkId}: ${e instanceof Error ? e.message : "unknown"}`,
+        );
+      }
+
+      if (isAborted("apply")) break;
+      if ((i + 1) % 10 === 0 || i === suggestions.length - 1) {
+        await organizeOp.set({
+          ...op,
+          status: "applying",
+          applyProgress: { current: i + 1, total: suggestions.length },
+          result: null,
+        });
+      }
+    }
+
+    if (!isAborted("apply")) {
+      await organizeOp.set({
+        ...op,
+        status: "done",
+        applyProgress: { current: suggestions.length, total: suggestions.length },
+        result: { moved, errors },
+        suggestions: [],
+      });
+    }
+  } catch (e) {
+    if (!isAborted("apply")) {
+      await organizeOp.set({
+        ...op,
+        status: "error",
+        applyProgress: null,
+        error: e instanceof Error ? e.message : "Apply failed",
+      });
+    }
+  }
+}
+
 async function runHealthCheckInBackground() {
   abortFlags.delete("health");
   await healthOp.set({
@@ -828,47 +906,10 @@ async function handleMessage(
       return { ok: true, data: { started: true } };
     }
 
-    case "apply-suggestions": {
-      try {
-        const tree = await getFullTree();
-        const folders = extractFolders(tree);
-        let moved = 0;
-        const errors: string[] = [];
-
-        for (const s of message.suggestions) {
-          try {
-            const [bm] = await browser.bookmarks.get(s.bookmarkId);
-            if (!bm) continue;
-            const originalParentId = bm.parentId ?? "1";
-            const originalIndex = bm.index;
-
-            const folderId = await ensureFolderExists(s.targetFolder, folders);
-            await browser.bookmarks.move(s.bookmarkId, { parentId: folderId });
-
-            await historyStorage.push({
-              type: "move",
-              description: `Moved "${bm.title}" → ${s.targetFolder}`,
-              bookmarkId: s.bookmarkId,
-              title: bm.title ?? "",
-              url: bm.url,
-              originalParentId,
-              originalIndex,
-            });
-            moved++;
-          } catch (e) {
-            errors.push(
-              `Failed to move bookmark ${s.bookmarkId}: ${e instanceof Error ? e.message : "unknown"}`,
-            );
-          }
-        }
-
-        return { ok: true, data: { moved, errors } };
-      } catch (e) {
-        return {
-          ok: false,
-          error: e instanceof Error ? e.message : "Apply failed",
-        };
-      }
+    case "apply-suggestions":
+    case "run-apply-suggestions": {
+      runApplySuggestionsInBackground(message.suggestions);
+      return { ok: true, data: { started: true } };
     }
 
     case "check-url": {
@@ -1392,6 +1433,7 @@ async function handleMessage(
       abortFlags.add(message.operation);
       switch (message.operation) {
         case "organize": await organizeOp.reset(); break;
+        case "apply": await organizeOp.reset(); break;
         case "health": await healthOp.reset(); break;
         case "notes": await notesOp.reset(); break;
         case "tags": await tagsOp.reset(); break;
