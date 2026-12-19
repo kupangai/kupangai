@@ -44,6 +44,7 @@ export type MessageRequest =
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }
   | { type: "run-apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }
+  | { type: "merge-folder-group"; keepId: string; duplicateIds: string[] }
   | { type: "run-merge-folders" }
   | { type: "get-merge-folders-status" }
   | { type: "reset-merge-folders" }

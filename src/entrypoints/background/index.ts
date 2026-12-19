@@ -39,6 +39,7 @@ import {
   type OrganizeOperation,
   type OrganizeSuggestion,
   type HealthItem,
+  type DuplicateFolderGroupData,
 } from "~/lib/storage/operation";
 import type { MessageRequest } from "~/lib/messaging";
 
@@ -673,6 +674,7 @@ async function runDuplicatesScanInBackground() {
   await duplicatesOp.set({
     status: "running",
     groups: [],
+    folderGroups: [],
     deleteProgress: null,
     error: null,
     startedAt: Date.now(),
@@ -682,6 +684,7 @@ async function runDuplicatesScanInBackground() {
     const tree = await getFullTree();
     const bookmarks = flattenBookmarks(tree);
     const groups = findDuplicates(bookmarks);
+    const folderGroups = collectDuplicateFolderGroupsForDisplay(tree);
 
     const serialized = groups.map((g) => ({
       normalizedUrl: g.normalizedUrl,
@@ -699,6 +702,7 @@ async function runDuplicatesScanInBackground() {
     await duplicatesOp.set({
       status: "done",
       groups: serialized,
+      folderGroups,
       deleteProgress: null,
       error: null,
       startedAt: null,
@@ -708,6 +712,7 @@ async function runDuplicatesScanInBackground() {
       await duplicatesOp.set({
         status: "error",
         groups: [],
+        folderGroups: [],
         deleteProgress: null,
         error: e instanceof Error ? e.message : "Duplicate scan failed",
         startedAt: null,
@@ -909,6 +914,39 @@ async function collectAllDuplicateFolderMerges(
     if (root.children) walk(root.children);
   }
   return merges;
+}
+
+function collectDuplicateFolderGroupsForDisplay(
+  tree: Browser.bookmarks.BookmarkTreeNode[],
+): DuplicateFolderGroupData[] {
+  const result: DuplicateFolderGroupData[] = [];
+
+  function walk(nodes: Browser.bookmarks.BookmarkTreeNode[], parentPath: string) {
+    const groups = findDuplicateFolderGroups(nodes);
+    for (const group of groups) {
+      result.push({
+        name: group.keep.title ?? "",
+        parentPath,
+        folders: [group.keep, ...group.duplicates].map((f) => ({
+          id: f.id,
+          title: f.title ?? "",
+          parentPath,
+          childCount: f.children?.length ?? 0,
+          dateAdded: f.dateAdded,
+        })),
+      });
+    }
+    for (const node of nodes) {
+      if (!node.url && node.children) {
+        walk(node.children, parentPath ? `${parentPath}/${node.title ?? ""}` : (node.title ?? ""));
+      }
+    }
+  }
+
+  for (const root of tree) {
+    if (root.children) walk(root.children, "");
+  }
+  return result;
 }
 
 async function runMergeFoldersInBackground() {
@@ -1208,6 +1246,32 @@ async function handleMessage(
       abortFlags.add("clean-folders");
       await cleanFoldersOp.reset();
       return { ok: true, message: "Operation reset" };
+    }
+
+    case "merge-folder-group": {
+      try {
+        const { keepId, duplicateIds } = message;
+        for (const dupId of duplicateIds) {
+          const children = await browser.bookmarks.getChildren(dupId);
+          for (const child of children) {
+            await browser.bookmarks.move(child.id, { parentId: keepId });
+          }
+          const [dup] = await browser.bookmarks.get(dupId).catch(() => [null]);
+          if (dup) {
+            await historyStorage.push({
+              type: "delete-folder",
+              description: `Merged duplicate folder "${dup.title}" into existing`,
+              bookmarkId: dupId,
+              title: dup.title ?? "",
+              originalParentId: dup.parentId ?? "1",
+            });
+            await browser.bookmarks.removeTree(dupId);
+          }
+        }
+        return { ok: true, data: { merged: duplicateIds.length } };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Merge failed" };
+      }
     }
 
     case "run-merge-folders": {

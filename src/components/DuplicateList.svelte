@@ -1,11 +1,12 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
-  import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData } from "~/lib/storage/operation";
+  import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
 
   let op = $state<DuplicatesOperation>({
     status: "idle",
     groups: [],
+    folderGroups: [],
     deleteProgress: null,
     error: null,
     startedAt: null,
@@ -81,6 +82,29 @@
     await sendMessage({ type: "abort-operation", operation: "duplicates-delete" });
   }
 
+  async function mergeFolderGroup(groupIndex: number) {
+    const group = op.folderGroups[groupIndex];
+    const keepId = group.folders[0].id;
+    const duplicateIds = group.folders.slice(1).map((f) => f.id);
+    if (!confirm(`Merge ${duplicateIds.length} duplicate "${group.name}" folder${duplicateIds.length > 1 ? "s" : ""} into the original? This cannot be undone.`)) return;
+    const res = await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
+    if (res.ok) {
+      op = { ...op, folderGroups: op.folderGroups.filter((_, i) => i !== groupIndex) };
+    }
+  }
+
+  async function mergeAllFolderGroups() {
+    const totalDups = op.folderGroups.reduce((sum, g) => sum + g.folders.length - 1, 0);
+    if (totalDups === 0) return;
+    if (!confirm(`Merge all ${totalDups} duplicate folders across ${op.folderGroups.length} groups? This cannot be undone.`)) return;
+    for (const group of op.folderGroups) {
+      const keepId = group.folders[0].id;
+      const duplicateIds = group.folders.slice(1).map((f) => f.id);
+      await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
+    }
+    op = { ...op, folderGroups: [] };
+  }
+
   async function exportReport(format: "json" | "csv") {
     exporting = true;
     const res = await sendMessage({ type: "export-duplicates", format });
@@ -117,7 +141,7 @@
 <div class="space-y-4">
   {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
-      Find duplicate bookmarks pointing to the same or similar URLs.
+      Find duplicate bookmarks and folders.
     </p>
     <button
       onclick={scan}
@@ -137,7 +161,7 @@
       <p class="text-sm text-gray-500 dark:text-gray-400">Scanning for duplicates...</p>
     </div>
   {:else}
-    <div class="grid grid-cols-3 gap-2 text-center">
+    <div class="grid grid-cols-4 gap-2 text-center">
       <div class="bg-red-50 dark:bg-red-900/30 rounded p-2">
         <p class="text-lg font-bold text-red-700 dark:text-red-400">{summary.exact}</p>
         <p class="text-[10px] text-red-600 dark:text-red-500">Exact</p>
@@ -149,6 +173,10 @@
       <div class="bg-blue-50 dark:bg-blue-900/30 rounded p-2">
         <p class="text-lg font-bold text-blue-700 dark:text-blue-400">{summary.title}</p>
         <p class="text-[10px] text-blue-600 dark:text-blue-500">Title</p>
+      </div>
+      <div class="bg-purple-50 dark:bg-purple-900/30 rounded p-2">
+        <p class="text-lg font-bold text-purple-700 dark:text-purple-400">{op.folderGroups.length}</p>
+        <p class="text-[10px] text-purple-600 dark:text-purple-500">Folders</p>
       </div>
     </div>
 
@@ -250,10 +278,79 @@
       {/each}
       {#if op.groups.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          No duplicates found!
+          No duplicate bookmarks found.
         </p>
       {/if}
     </div>
+
+    {#if op.folderGroups.length > 0}
+      <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+            Duplicate Folders ({op.folderGroups.length})
+          </h3>
+          {#if !isDeleting}
+            <button
+              onclick={mergeAllFolderGroups}
+              class="text-[10px] font-medium text-purple-600 dark:text-purple-400 hover:underline"
+            >
+              Merge All
+            </button>
+          {/if}
+        </div>
+
+        <div class="max-h-[200px] overflow-y-auto space-y-3">
+          {#each op.folderGroups as group, fi}
+            <div class="border border-purple-200 dark:border-purple-800 rounded-lg p-3">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
+                    Folder
+                  </span>
+                  <span class="ml-1 text-xs font-medium text-gray-700 dark:text-gray-300">"{group.name}"</span>
+                </div>
+                {#if !isDeleting}
+                  <button
+                    onclick={() => mergeFolderGroup(fi)}
+                    class="text-[10px] text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300"
+                  >
+                    Merge into first
+                  </button>
+                {/if}
+              </div>
+              {#if group.parentPath}
+                <p class="text-[10px] text-gray-400 dark:text-gray-500 mb-1">in {group.parentPath}</p>
+              {/if}
+              {#each group.folders as folder, bi}
+                <div
+                  class="flex items-center justify-between gap-2 py-1 {bi > 0
+                    ? 'border-t border-gray-100 dark:border-gray-700'
+                    : ''}"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm text-gray-900 dark:text-gray-100">
+                      {folder.title}
+                      {#if bi === 0}
+                        <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">Keep</span>
+                      {/if}
+                    </p>
+                    <p class="text-[10px] text-gray-400 dark:text-gray-500">
+                      {folder.childCount} item{folder.childCount !== 1 ? "s" : ""}{#if folder.dateAdded} &middot; {formatDate(folder.dateAdded)}{/if}
+                    </p>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if op.groups.length === 0 && op.folderGroups.length === 0}
+      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-2">
+        Everything looks clean!
+      </p>
+    {/if}
 
     <button
       onclick={reset}

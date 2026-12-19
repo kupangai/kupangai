@@ -191,9 +191,24 @@ export interface DuplicateGroupData {
   bookmarks: DuplicateItem[];
 }
 
+export interface DuplicateFolderItem {
+  id: string;
+  title: string;
+  parentPath: string;
+  childCount: number;
+  dateAdded?: number;
+}
+
+export interface DuplicateFolderGroupData {
+  name: string;
+  parentPath: string;
+  folders: DuplicateFolderItem[];
+}
+
 export interface DuplicatesOperation {
   status: OperationStatus | "deleting";
   groups: DuplicateGroupData[];
+  folderGroups: DuplicateFolderGroupData[];
   deleteProgress: SimpleProgress | null;
   error: string | null;
   startedAt: number | null;
@@ -203,6 +218,7 @@ const DUPLICATES_KEY = "local:duplicates-operation";
 const DUPLICATES_IDLE: DuplicatesOperation = {
   status: "idle",
   groups: [],
+  folderGroups: [],
   deleteProgress: null,
   error: null,
   startedAt: null,
