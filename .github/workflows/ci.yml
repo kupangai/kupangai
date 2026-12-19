@@ -69,7 +69,7 @@ jobs:
           xcrun safari-web-extension-converter .output/safari-mv2 \
             --project-location "$RUNNER_TEMP/safari" \
             --app-name Kupangai \
-            --bundle-identifier ai.kupang.kupangai \
+            --bundle-identifier ai.kupang.Kupangai \
             --macos-only --no-open --no-prompt --force
       - name: Build the Xcode project (unsigned)
         run: |
