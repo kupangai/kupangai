@@ -233,12 +233,12 @@
       <div class="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
       <span class="text-[11px] text-indigo-700 dark:text-indigo-300 truncate">
         {runningOps.length === 1
-          ? runningOps[0].label
+          ? runningOps[0]!.label
           : `${runningOps.length} operations running`}
       </span>
       {#if runningOps.length === 1}
         <button
-          onclick={() => (activeTab = runningOps[0].tab)}
+          onclick={() => (activeTab = runningOps[0]!.tab)}
           class="ml-auto text-[10px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
         >View</button>
       {:else}

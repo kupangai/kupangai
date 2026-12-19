@@ -237,6 +237,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
   const op: OrganizeOperation = {
     status: "analyzing",
     progress: null,
+    applyProgress: null,
     suggestions: [],
     result: null,
     error: null,
@@ -787,7 +788,7 @@ async function runGenerateTagsInBackground() {
     const allBookmarks = flattenBookmarks(tree);
     const existingTagMap = await tagStorage.getAll();
     const bookmarkData = allBookmarks
-      .filter((b) => b.url && (!existingTagMap[b.id] || existingTagMap[b.id].length === 0))
+      .filter((b) => b.url && (!existingTagMap[b.id] || existingTagMap[b.id]!.length === 0))
       .map((b) => ({ id: b.id, title: b.title, url: b.url }));
 
     if (bookmarkData.length === 0) {
@@ -951,6 +952,7 @@ async function runBulkDeleteDuplicatesInBackground() {
       await duplicatesOp.set({
         status: "deleting",
         groups: remaining,
+        folderGroups: current.folderGroups,
         deleteProgress: { current: deletedIds.size, total: allToDelete.length },
         error: null,
         startedAt: null,
@@ -963,6 +965,7 @@ async function runBulkDeleteDuplicatesInBackground() {
     await duplicatesOp.set({
       status: "done",
       groups: remaining,
+      folderGroups: current.folderGroups,
       deleteProgress: null,
       error: null,
       startedAt: null,
@@ -975,6 +978,7 @@ async function runBulkDeleteDuplicatesInBackground() {
       await duplicatesOp.set({
         status: "error",
         groups: remaining,
+        folderGroups: current.folderGroups,
         deleteProgress: null,
         error: e instanceof Error ? e.message : "Bulk deletion failed",
         startedAt: null,
