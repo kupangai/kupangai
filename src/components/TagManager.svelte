@@ -128,7 +128,7 @@
       {/each}
       {#if bookmarksForTag.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          No bookmarks with this tag.
+          {t("tags.noneForTag")}
         </p>
       {/if}
       {#if visibleBookmarkCount < bookmarksForTag.length}
