@@ -1,59 +1,57 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { healthOp, type HealthOperation, type HealthItem } from "~/lib/storage/operation";
 
-  interface HealthItem {
-    bookmarkId: string;
-    bookmarkTitle: string;
-    bookmarkUrl: string;
-    parentPath: string;
-    status: string;
-    httpStatus?: number;
-    error?: string;
-  }
+  let op = $state<HealthOperation>({
+    status: "idle",
+    progress: null,
+    results: [],
+    error: null,
+    startedAt: null,
+  });
 
-  type State = "idle" | "checking" | "done";
-
-  let state: State = $state("idle");
-  let results = $state<HealthItem[]>([]);
-  let error = $state("");
   let filter = $state<"all" | "broken" | "redirect" | "timeout" | "error">("all");
   let exporting = $state(false);
 
+  const unwatch = healthOp.watch((v) => { op = v; });
+
+  async function loadStatus() {
+    const res = await sendMessage({ type: "get-health-status" });
+    if (res.ok && "data" in res) op = res.data as HealthOperation;
+  }
+
   let summary = $derived({
-    total: results.length,
-    alive: results.filter((r) => r.status === "alive").length,
-    broken: results.filter((r) => r.status === "broken").length,
-    redirect: results.filter((r) => r.status === "redirect").length,
-    timeout: results.filter((r) => r.status === "timeout").length,
-    error: results.filter((r) => r.status === "error").length,
+    total: op.results.length,
+    alive: op.results.filter((r) => r.status === "alive").length,
+    broken: op.results.filter((r) => r.status === "broken").length,
+    redirect: op.results.filter((r) => r.status === "redirect").length,
+    timeout: op.results.filter((r) => r.status === "timeout").length,
+    error: op.results.filter((r) => r.status === "error").length,
   });
 
   let filteredResults = $derived(
     filter === "all"
-      ? results.filter((r) => r.status !== "alive")
-      : results.filter((r) => r.status === filter),
+      ? op.results.filter((r) => r.status !== "alive")
+      : op.results.filter((r) => r.status === filter),
   );
 
   async function runCheck() {
-    state = "checking";
-    error = "";
-    results = [];
+    await sendMessage({ type: "run-health-check" });
+  }
 
-    const res = await sendMessage({ type: "check-health" });
-    if (res.ok && "data" in res) {
-      results = (res.data as { results: HealthItem[] }).results;
-      state = "done";
-    } else {
-      error = "error" in res ? (res.error as string) : "Check failed";
-      state = "idle";
-    }
+  async function abort() {
+    await sendMessage({ type: "abort-operation", operation: "health" });
+  }
+
+  async function reset() {
+    await sendMessage({ type: "reset-health" });
   }
 
   async function deleteBookmark(id: string) {
     const res = await sendMessage({ type: "delete-bookmarks", ids: [id] });
     if (res.ok) {
-      results = results.filter((r) => r.bookmarkId !== id);
+      op = { ...op, results: op.results.filter((r) => r.bookmarkId !== id) };
     }
   }
 
@@ -90,10 +88,12 @@
     timeout: "text-orange-600 bg-orange-50 dark:text-orange-400 dark:bg-orange-900/30",
     error: "text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-900/30",
   };
+
+  loadStatus();
 </script>
 
 <div class="space-y-4">
-  {#if state === "idle"}
+  {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Check all your bookmarks for broken links, redirects, and timeouts.
     </p>
@@ -103,14 +103,37 @@
     >
       Run Health Check
     </button>
-    {#if error}
-      <p class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md">{error}</p>
+    {#if op.error}
+      <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
+        <p class="font-medium">Health check failed</p>
+        <p class="text-xs break-words">{op.error}</p>
+      </div>
     {/if}
-  {:else if state === "checking"}
-    <div class="flex flex-col items-center py-8 space-y-3">
+  {:else if op.status === "running"}
+    <div class="flex flex-col items-center py-6 space-y-4">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Checking bookmark URLs...</p>
-      <p class="text-xs text-gray-400 dark:text-gray-500">This may take a while for large collections</p>
+      <div class="text-center space-y-1">
+        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Checking bookmark URLs...</p>
+        {#if op.progress}
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            {op.progress.current} / {op.progress.total} URLs checked
+          </p>
+          <div class="w-48 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 mt-2">
+            <div
+              class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+              style="width: {op.progress.total > 0 ? (op.progress.current / op.progress.total) * 100 : 0}%"
+            ></div>
+          </div>
+        {:else}
+          <p class="text-xs text-gray-400 dark:text-gray-500">Preparing...</p>
+        {/if}
+        <button
+          onclick={abort}
+          class="mt-2 px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   {:else}
     <div class="grid grid-cols-4 gap-2 text-center">
@@ -230,10 +253,7 @@
     </div>
 
     <button
-      onclick={() => {
-        state = "idle";
-        results = [];
-      }}
+      onclick={reset}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
     >
       Back

@@ -1,47 +1,37 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData } from "~/lib/storage/operation";
 
-  interface DuplicateBookmark {
-    id: string;
-    title: string;
-    url: string;
-    parentPath: string;
-  }
+  let op = $state<DuplicatesOperation>({
+    status: "idle",
+    groups: [],
+    error: null,
+    startedAt: null,
+  });
 
-  interface DuplicateGroup {
-    normalizedUrl: string;
-    type: "exact" | "near" | "title";
-    bookmarks: DuplicateBookmark[];
-  }
-
-  type State = "idle" | "scanning" | "done";
-
-  let state: State = $state("idle");
-  let groups = $state<DuplicateGroup[]>([]);
-  let error = $state("");
   let exporting = $state(false);
 
+  const unwatch = duplicatesOp.watch((v) => { op = v; });
+
+  async function loadStatus() {
+    const res = await sendMessage({ type: "get-duplicates-status" });
+    if (res.ok && "data" in res) op = res.data as DuplicatesOperation;
+  }
+
   let summary = $derived({
-    exact: groups.filter((g) => g.type === "exact").length,
-    near: groups.filter((g) => g.type === "near").length,
-    title: groups.filter((g) => g.type === "title").length,
-    total: groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0),
+    exact: op.groups.filter((g) => g.type === "exact").length,
+    near: op.groups.filter((g) => g.type === "near").length,
+    title: op.groups.filter((g) => g.type === "title").length,
+    total: op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0),
   });
 
   async function scan() {
-    state = "scanning";
-    error = "";
-    groups = [];
+    await sendMessage({ type: "run-duplicates-scan" });
+  }
 
-    const res = await sendMessage({ type: "find-duplicates" });
-    if (res.ok && "data" in res) {
-      groups = (res.data as { groups: DuplicateGroup[] }).groups;
-      state = "done";
-    } else {
-      error = "error" in res ? (res.error as string) : "Scan failed";
-      state = "idle";
-    }
+  async function reset() {
+    await sendMessage({ type: "reset-duplicates" });
   }
 
   async function deleteBookmark(groupIndex: number, bookmarkId: string) {
@@ -50,7 +40,7 @@
       ids: [bookmarkId],
     });
     if (res.ok) {
-      groups = groups
+      const newGroups = op.groups
         .map((g, i) => {
           if (i !== groupIndex) return g;
           return {
@@ -59,18 +49,19 @@
           };
         })
         .filter((g) => g.bookmarks.length > 1);
+      op = { ...op, groups: newGroups };
     }
   }
 
   async function keepOnlyFirst(groupIndex: number) {
-    const group = groups[groupIndex];
+    const group = op.groups[groupIndex];
     const toDelete = group.bookmarks.slice(1).map((b) => b.id);
     const res = await sendMessage({
       type: "delete-bookmarks",
       ids: toDelete,
     });
     if (res.ok) {
-      groups = groups.filter((_, i) => i !== groupIndex);
+      op = { ...op, groups: op.groups.filter((_, i) => i !== groupIndex) };
     }
   }
 
@@ -98,10 +89,12 @@
     near: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
     title: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
   };
+
+  loadStatus();
 </script>
 
 <div class="space-y-4">
-  {#if state === "idle"}
+  {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Find duplicate bookmarks pointing to the same or similar URLs.
     </p>
@@ -111,10 +104,13 @@
     >
       Scan for Duplicates
     </button>
-    {#if error}
-      <p class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md">{error}</p>
+    {#if op.error}
+      <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
+        <p class="font-medium">Scan failed</p>
+        <p class="text-xs break-words">{op.error}</p>
+      </div>
     {/if}
-  {:else if state === "scanning"}
+  {:else if op.status === "running"}
     <div class="flex flex-col items-center py-8 space-y-3">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
       <p class="text-sm text-gray-500 dark:text-gray-400">Scanning for duplicates...</p>
@@ -138,7 +134,7 @@
     {#if summary.total > 0}
       <div class="flex items-center justify-between">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-          {summary.total} duplicate bookmarks found across {groups.length} groups
+          {summary.total} duplicate bookmarks found across {op.groups.length} groups
         </p>
         <div class="flex gap-1">
           <button
@@ -156,7 +152,7 @@
     {/if}
 
     <div class="max-h-[300px] overflow-y-auto space-y-3">
-      {#each groups as group, gi}
+      {#each op.groups as group, gi}
         <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
           <div class="flex items-center justify-between mb-2">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {typeColors[group.type]}">
@@ -194,7 +190,7 @@
           {/each}
         </div>
       {/each}
-      {#if groups.length === 0}
+      {#if op.groups.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
           No duplicates found!
         </p>
@@ -202,10 +198,7 @@
     </div>
 
     <button
-      onclick={() => {
-        state = "idle";
-        groups = [];
-      }}
+      onclick={reset}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
     >
       Back

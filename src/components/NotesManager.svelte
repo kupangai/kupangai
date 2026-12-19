@@ -1,6 +1,7 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import { notesOp, type NotesOperation } from "~/lib/storage/operation";
 
   interface BookmarkItem {
     id: string;
@@ -9,24 +10,43 @@
     note?: string;
   }
 
-  type State = "idle" | "loading" | "done";
+  type ViewState = "idle" | "loading" | "done";
 
-  let state: State = $state("idle");
+  let viewState: ViewState = $state("idle");
   let bookmarks = $state<BookmarkItem[]>([]);
-  let generating = $state(false);
   let error = $state("");
   let editingId = $state<string | null>(null);
   let editText = $state("");
   let savingNote = $state(false);
 
+  let genOp = $state<NotesOperation>({
+    status: "idle",
+    progress: null,
+    generatedCount: 0,
+    error: null,
+    startedAt: null,
+  });
+
+  const unwatch = notesOp.watch((v) => {
+    genOp = v;
+    if (v.status === "done" && viewState === "done") {
+      loadBookmarks();
+    }
+  });
+
+  async function loadGenStatus() {
+    const res = await sendMessage({ type: "get-notes-status" });
+    if (res.ok && "data" in res) genOp = res.data as NotesOperation;
+  }
+
   async function loadBookmarks() {
-    state = "loading";
+    viewState = "loading";
     error = "";
 
     const treeRes = await sendMessage({ type: "get-bookmark-tree" });
     if (!treeRes.ok || !("data" in treeRes)) {
       error = "error" in treeRes ? (treeRes.error as string) : "Failed to load bookmarks";
-      state = "idle";
+      viewState = "idle";
       return;
     }
 
@@ -43,30 +63,15 @@
       ...b,
       note: notes[b.id],
     }));
-    state = "done";
+    viewState = "done";
   }
 
   async function generateNotes() {
-    const withoutNotes = bookmarks.filter((b) => !b.note).map((b) => b.id);
-    if (withoutNotes.length === 0) {
-      error = "All bookmarks already have notes!";
-      setTimeout(() => (error = ""), 3000);
-      return;
-    }
+    await sendMessage({ type: "run-generate-notes" });
+  }
 
-    generating = true;
-    error = "";
-    const res = await sendMessage({ type: "generate-notes", bookmarkIds: withoutNotes });
-    if (res.ok && "data" in res) {
-      const notes = (res.data as { notes: Record<string, string> }).notes;
-      bookmarks = bookmarks.map((b) => ({
-        ...b,
-        note: notes[b.id] ?? b.note,
-      }));
-    } else {
-      error = "error" in res ? (res.error as string) : "Generation failed";
-    }
-    generating = false;
+  async function abortGenerate() {
+    await sendMessage({ type: "abort-operation", operation: "notes" });
   }
 
   function startEdit(bookmark: BookmarkItem) {
@@ -93,10 +98,13 @@
 
   let withNotes = $derived(bookmarks.filter((b) => b.note));
   let withoutNotes = $derived(bookmarks.filter((b) => !b.note));
+  let isGenerating = $derived(genOp.status === "running");
+
+  loadGenStatus();
 </script>
 
 <div class="space-y-4">
-  {#if state === "idle"}
+  {#if viewState === "idle"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       AI-generated descriptions for your bookmarks. Useful for identifying cryptic or untitled bookmarks.
     </p>
@@ -106,7 +114,7 @@
     >
       Load Bookmarks
     </button>
-  {:else if state === "loading"}
+  {:else if viewState === "loading"}
     <div class="flex flex-col items-center py-8 space-y-3">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
       <p class="text-sm text-gray-500 dark:text-gray-400">Loading bookmarks...</p>
@@ -116,24 +124,55 @@
       <p class="text-xs text-gray-500 dark:text-gray-400">
         {withNotes.length} with notes, {withoutNotes.length} without
       </p>
-      <button
-        onclick={generateNotes}
-        disabled={generating || withoutNotes.length === 0}
-        class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-      >
-        {generating ? "Generating..." : `Generate (${withoutNotes.length})`}
-      </button>
+      {#if !isGenerating}
+        <button
+          onclick={generateNotes}
+          disabled={withoutNotes.length === 0}
+          class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          Generate ({withoutNotes.length})
+        </button>
+      {/if}
     </div>
 
-    {#if error}
-      <p class="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 p-2 rounded">{error}</p>
+    {#if genOp.error}
+      <div class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded space-y-1">
+        <p class="font-medium">Generation failed</p>
+        <p class="break-words">{genOp.error}</p>
+      </div>
     {/if}
 
-    {#if generating}
-      <div class="flex items-center gap-2 py-2">
-        <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-xs text-gray-500 dark:text-gray-400">AI is generating notes... This may take a moment.</p>
+    {#if isGenerating}
+      <div class="flex flex-col items-center py-3 space-y-2">
+        <div class="flex items-center gap-2">
+          <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs text-gray-500 dark:text-gray-400">AI is generating notes...</p>
+        </div>
+        {#if genOp.progress}
+          <p class="text-xs text-gray-400 dark:text-gray-500">
+            Batch {genOp.progress.processedBatches} of {genOp.progress.totalBatches}
+            &middot; {genOp.progress.processedItems}/{genOp.progress.totalItems} bookmarks
+          </p>
+          <div class="w-40 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+            <div
+              class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+              style="width: {genOp.progress.totalBatches > 0 ? (genOp.progress.processedBatches / genOp.progress.totalBatches) * 100 : 0}%"
+            ></div>
+          </div>
+        {/if}
+        <button
+          onclick={abortGenerate}
+          class="px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+        >
+          Cancel
+        </button>
       </div>
+    {/if}
+
+    {#if genOp.status === "done" && genOp.generatedCount > 0}
+      <p class="text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 p-2 rounded">
+        Generated notes for {genOp.generatedCount} bookmarks
+      </p>
     {/if}
 
     <div class="max-h-[340px] overflow-y-auto space-y-1">
@@ -190,7 +229,7 @@
 
     <button
       onclick={() => {
-        state = "idle";
+        viewState = "idle";
         bookmarks = [];
       }}
       class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"

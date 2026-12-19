@@ -73,6 +73,7 @@ export async function checkBookmarks(
   concurrency = 5,
   timeoutMs = 10000,
   onProgress?: (checked: number, total: number) => void,
+  isAborted?: () => boolean,
 ): Promise<HealthResult[]> {
   const results: HealthResult[] = [];
   let checked = 0;
@@ -81,6 +82,7 @@ export async function checkBookmarks(
 
   async function worker() {
     while (queue.length > 0) {
+      if (isAborted?.()) return;
       const bookmark = queue.shift()!;
       const result = await checkUrl(bookmark.url, timeoutMs);
       results.push({ bookmark, ...result });

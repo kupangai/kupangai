@@ -27,6 +27,16 @@ import {
   validateLicenseKey,
   revalidateIfNeeded,
 } from "~/lib/license";
+import {
+  organizeOp,
+  healthOp,
+  notesOp,
+  tagsOp,
+  duplicatesOp,
+  type OrganizeOperation,
+  type OrganizeSuggestion,
+  type HealthItem,
+} from "~/lib/storage/operation";
 import type { MessageRequest } from "~/lib/messaging";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
@@ -147,6 +157,402 @@ function findEmptyFolders(
   return empties;
 }
 
+const abortFlags = new Set<string>();
+
+function isAborted(operation: string): boolean {
+  return abortFlags.has(operation);
+}
+
+async function runOrganizeInBackground(mode: "all" | "uncategorized") {
+  abortFlags.delete("organize");
+  const op: OrganizeOperation = {
+    status: "analyzing",
+    progress: null,
+    suggestions: [],
+    result: null,
+    error: null,
+    startedAt: Date.now(),
+  };
+  await organizeOp.set(op);
+
+  try {
+    const config = await settingsStorage.get();
+    if (!config) throw new Error("No AI provider configured");
+    const orgSettings = await organizationSettingsStorage.get();
+
+    const tree = await getFullTree();
+    const allBookmarks = flattenBookmarks(tree);
+    const folders = extractFolders(tree);
+    const folderPaths = getFolderPaths(folders);
+
+    const bookmarks =
+      mode === "uncategorized"
+        ? getUncategorizedBookmarks(allBookmarks)
+        : allBookmarks;
+
+    if (bookmarks.length === 0) {
+      await organizeOp.set({ ...op, status: "preview", suggestions: [] });
+      return;
+    }
+
+    const provider = createProvider(config);
+    const batches = batchBookmarks(bookmarks, orgSettings.batchSize);
+    const allSuggestions: OrganizeSuggestion[] = [];
+
+    op.progress = {
+      processedBatches: 0,
+      totalBatches: batches.length,
+      processedItems: 0,
+      totalItems: bookmarks.length,
+    };
+    await organizeOp.set({ ...op });
+
+    for (let i = 0; i < batches.length; i++) {
+      if (isAborted("organize")) return;
+      const batch = batches[i]!;
+      const prompt = buildCategorizationPrompt(
+        folderPaths,
+        batch.map((b) => ({ id: b.id, title: b.title, url: b.url })),
+        orgSettings.allowNewFolders,
+      );
+      const response = await provider.chat(prompt);
+      const suggestions = parseAIResponse(response, batch, folderPaths);
+
+      for (const s of suggestions) {
+        if (s.targetFolder !== s.bookmark.parentPath) {
+          allSuggestions.push({
+            bookmarkId: s.bookmark.id,
+            bookmarkTitle: s.bookmark.title,
+            bookmarkUrl: s.bookmark.url,
+            currentFolder: s.bookmark.parentPath,
+            targetFolder: s.targetFolder,
+            isNewFolder: s.isNewFolder,
+          });
+        }
+      }
+
+      op.progress = {
+        processedBatches: i + 1,
+        totalBatches: batches.length,
+        processedItems: Math.min(
+          (i + 1) * orgSettings.batchSize,
+          bookmarks.length,
+        ),
+        totalItems: bookmarks.length,
+      };
+      op.suggestions = allSuggestions;
+      await organizeOp.set({ ...op });
+    }
+
+    await organizeOp.set({
+      ...op,
+      status: "preview",
+      suggestions: allSuggestions,
+    });
+  } catch (e) {
+    if (!isAborted("organize")) {
+      await organizeOp.set({
+        ...op,
+        status: "error",
+        error: e instanceof Error ? e.message : "Organization failed",
+      });
+    }
+  }
+}
+
+async function runHealthCheckInBackground() {
+  abortFlags.delete("health");
+  await healthOp.set({
+    status: "running",
+    progress: null,
+    results: [],
+    error: null,
+    startedAt: Date.now(),
+  });
+
+  try {
+    const tree = await getFullTree();
+    const bookmarks = flattenBookmarks(tree);
+    const healthSettings = await healthCheckSettingsStorage.get();
+
+    const partialResults: HealthItem[] = [];
+    let lastFlush = 0;
+
+    const results = await checkBookmarks(
+      bookmarks,
+      5,
+      healthSettings.timeoutMs,
+      async (checked, total) => {
+        if (checked - lastFlush >= 10 || checked === total) {
+          lastFlush = checked;
+          await healthOp.set({
+            status: "running",
+            progress: { current: checked, total },
+            results: partialResults,
+            error: null,
+            startedAt: null,
+          });
+        }
+      },
+      () => isAborted("health"),
+    );
+
+    if (isAborted("health")) return;
+
+    const serialized: HealthItem[] = results.map((r) => ({
+      bookmarkId: r.bookmark.id,
+      bookmarkTitle: r.bookmark.title,
+      bookmarkUrl: r.bookmark.url,
+      parentPath: r.bookmark.parentPath,
+      status: r.status,
+      httpStatus: r.httpStatus,
+      error: r.error,
+    }));
+
+    const broken = results.filter(
+      (r) => r.status === "broken" || r.status === "error",
+    );
+    await updateBadge(broken.length);
+
+    await healthOp.set({
+      status: "done",
+      progress: { current: results.length, total: results.length },
+      results: serialized,
+      error: null,
+      startedAt: null,
+    });
+  } catch (e) {
+    if (!isAborted("health")) {
+      await healthOp.set({
+        status: "error",
+        progress: null,
+        results: [],
+        error: e instanceof Error ? e.message : "Health check failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runGenerateNotesInBackground() {
+  abortFlags.delete("notes");
+  await notesOp.set({
+    status: "running",
+    progress: null,
+    generatedCount: 0,
+    error: null,
+    startedAt: Date.now(),
+  });
+
+  try {
+    if (!(await isPremiumActive())) {
+      await notesOp.set({ status: "error", progress: null, generatedCount: 0, error: PREMIUM_REQUIRED.error, startedAt: null });
+      return;
+    }
+    const config = await settingsStorage.get();
+    if (!config) throw new Error("No AI provider configured");
+
+    const tree = await getFullTree();
+    const allBookmarks = flattenBookmarks(tree);
+    const existingNotes = await notesStorage.getAll();
+    const bookmarkData = allBookmarks
+      .filter((b) => b.url && !existingNotes[b.id])
+      .map((b) => ({ id: b.id, title: b.title, url: b.url }));
+
+    if (bookmarkData.length === 0) {
+      await notesOp.set({ status: "done", progress: null, generatedCount: 0, error: null, startedAt: null });
+      return;
+    }
+
+    const provider = createProvider(config);
+    const batches = batchBookmarks(bookmarkData, 30);
+    let totalGenerated = 0;
+
+    for (let i = 0; i < batches.length; i++) {
+      if (isAborted("notes")) return;
+      const batch = batches[i]!;
+      const prompt = buildNotesPrompt(batch);
+      const response = await provider.chat(prompt);
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed: Record<string, string> = JSON.parse(jsonMatch[0]);
+        await notesStorage.setBatch(parsed);
+        totalGenerated += Object.keys(parsed).length;
+      }
+
+      await notesOp.set({
+        status: "running",
+        progress: {
+          processedBatches: i + 1,
+          totalBatches: batches.length,
+          processedItems: Math.min((i + 1) * 30, bookmarkData.length),
+          totalItems: bookmarkData.length,
+        },
+        generatedCount: totalGenerated,
+        error: null,
+        startedAt: null,
+      });
+    }
+
+    await notesOp.set({
+      status: "done",
+      progress: null,
+      generatedCount: totalGenerated,
+      error: null,
+      startedAt: null,
+    });
+  } catch (e) {
+    if (!isAborted("notes")) {
+      await notesOp.set({
+        status: "error",
+        progress: null,
+        generatedCount: 0,
+        error: e instanceof Error ? e.message : "Note generation failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runGenerateTagsInBackground() {
+  abortFlags.delete("tags");
+  await tagsOp.set({
+    status: "running",
+    progress: null,
+    generatedCount: 0,
+    error: null,
+    startedAt: Date.now(),
+  });
+
+  try {
+    if (!(await isPremiumActive())) {
+      await tagsOp.set({ status: "error", progress: null, generatedCount: 0, error: PREMIUM_REQUIRED.error, startedAt: null });
+      return;
+    }
+    const config = await settingsStorage.get();
+    if (!config) throw new Error("No AI provider configured");
+
+    const tree = await getFullTree();
+    const allBookmarks = flattenBookmarks(tree);
+    const existingTagMap = await tagStorage.getAll();
+    const bookmarkData = allBookmarks
+      .filter((b) => b.url && (!existingTagMap[b.id] || existingTagMap[b.id].length === 0))
+      .map((b) => ({ id: b.id, title: b.title, url: b.url }));
+
+    if (bookmarkData.length === 0) {
+      await tagsOp.set({ status: "done", progress: null, generatedCount: 0, error: null, startedAt: null });
+      return;
+    }
+
+    const existingTags = await tagStorage.getAllTags();
+    const provider = createProvider(config);
+    const batches = batchBookmarks(bookmarkData, 30);
+    const allTags: Record<string, string[]> = {};
+    let totalGenerated = 0;
+
+    for (let i = 0; i < batches.length; i++) {
+      if (isAborted("tags")) return;
+      const batch = batches[i]!;
+      const prompt = buildTagsPrompt(batch, existingTags);
+      const response = await provider.chat(prompt);
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed: Record<string, string[]> = JSON.parse(jsonMatch[0]);
+        Object.assign(allTags, parsed);
+        totalGenerated += Object.keys(parsed).length;
+      }
+
+      await tagsOp.set({
+        status: "running",
+        progress: {
+          processedBatches: i + 1,
+          totalBatches: batches.length,
+          processedItems: Math.min((i + 1) * 30, bookmarkData.length),
+          totalItems: bookmarkData.length,
+        },
+        generatedCount: totalGenerated,
+        error: null,
+        startedAt: null,
+      });
+    }
+
+    const MAX_UNIQUE_TAGS = 50;
+    const allowedTags = new Set(existingTags);
+    for (const tags of Object.values(allTags)) {
+      for (const t of tags) allowedTags.add(t);
+    }
+    if (allowedTags.size > MAX_UNIQUE_TAGS) {
+      const allowed = new Set(existingTags);
+      const newTags = [...allowedTags].filter((t) => !allowed.has(t));
+      const budget = MAX_UNIQUE_TAGS - allowed.size;
+      const kept = new Set([...allowed, ...newTags.slice(0, Math.max(0, budget))]);
+      for (const [id, tags] of Object.entries(allTags)) {
+        allTags[id] = tags.filter((t) => kept.has(t));
+      }
+    }
+
+    await tagStorage.setBatch(allTags);
+    await tagsOp.set({
+      status: "done",
+      progress: null,
+      generatedCount: totalGenerated,
+      error: null,
+      startedAt: null,
+    });
+  } catch (e) {
+    if (!isAborted("tags")) {
+      await tagsOp.set({
+        status: "error",
+        progress: null,
+        generatedCount: 0,
+        error: e instanceof Error ? e.message : "Tag generation failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runDuplicatesScanInBackground() {
+  abortFlags.delete("duplicates");
+  await duplicatesOp.set({
+    status: "running",
+    groups: [],
+    error: null,
+    startedAt: Date.now(),
+  });
+
+  try {
+    const tree = await getFullTree();
+    const bookmarks = flattenBookmarks(tree);
+    const groups = findDuplicates(bookmarks);
+
+    const serialized = groups.map((g) => ({
+      normalizedUrl: g.normalizedUrl,
+      type: g.type,
+      bookmarks: g.bookmarks.map((b) => ({
+        id: b.id,
+        title: b.title,
+        url: b.url,
+        parentPath: b.parentPath,
+      })),
+    }));
+
+    await duplicatesOp.set({
+      status: "done",
+      groups: serialized,
+      error: null,
+      startedAt: null,
+    });
+  } catch (e) {
+    await duplicatesOp.set({
+      status: "error",
+      groups: [],
+      error: e instanceof Error ? e.message : "Duplicate scan failed",
+      startedAt: null,
+    });
+  }
+}
+
 async function handleMessage(
   message: MessageRequest,
 ): Promise<Record<string, unknown>> {
@@ -196,64 +602,8 @@ async function handleMessage(
       if (!config) {
         return { ok: false, error: "No AI provider configured. Go to Settings first." };
       }
-      const orgSettings = await organizationSettingsStorage.get();
-
-      try {
-        const tree = await getFullTree();
-        const allBookmarks = flattenBookmarks(tree);
-        const folders = extractFolders(tree);
-        const folderPaths = getFolderPaths(folders);
-
-        const bookmarks =
-          message.mode === "uncategorized"
-            ? getUncategorizedBookmarks(allBookmarks)
-            : allBookmarks;
-
-        if (bookmarks.length === 0) {
-          return { ok: true, data: { suggestions: [], message: "No bookmarks to organize." } };
-        }
-
-        const provider = createProvider(config);
-        const batches = batchBookmarks(bookmarks, orgSettings.batchSize);
-        const allSuggestions: {
-          bookmarkId: string;
-          bookmarkTitle: string;
-          bookmarkUrl: string;
-          currentFolder: string;
-          targetFolder: string;
-          isNewFolder: boolean;
-        }[] = [];
-
-        for (const batch of batches) {
-          const prompt = buildCategorizationPrompt(
-            folderPaths,
-            batch.map((b) => ({ id: b.id, title: b.title, url: b.url })),
-            orgSettings.allowNewFolders,
-          );
-          const response = await provider.chat(prompt);
-          const suggestions = parseAIResponse(response, batch, folderPaths);
-
-          for (const s of suggestions) {
-            if (s.targetFolder !== s.bookmark.parentPath) {
-              allSuggestions.push({
-                bookmarkId: s.bookmark.id,
-                bookmarkTitle: s.bookmark.title,
-                bookmarkUrl: s.bookmark.url,
-                currentFolder: s.bookmark.parentPath,
-                targetFolder: s.targetFolder,
-                isNewFolder: s.isNewFolder,
-              });
-            }
-          }
-        }
-
-        return { ok: true, data: { suggestions: allSuggestions } };
-      } catch (e) {
-        return {
-          ok: false,
-          error: e instanceof Error ? e.message : "Organization failed",
-        };
-      }
+      runOrganizeInBackground(message.mode);
+      return { ok: true, data: { started: true } };
     }
 
     case "apply-suggestions": {
@@ -738,6 +1088,88 @@ async function handleMessage(
     case "clear-license": {
       await clearLicense();
       return { ok: true, message: "License removed" };
+    }
+
+    case "get-organize-status": {
+      return { ok: true, data: await organizeOp.get() };
+    }
+
+    case "reset-organize": {
+      abortFlags.add("organize");
+      await organizeOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "run-health-check": {
+      runHealthCheckInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
+    case "get-health-status": {
+      return { ok: true, data: await healthOp.get() };
+    }
+
+    case "reset-health": {
+      abortFlags.add("health");
+      await healthOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "run-generate-notes": {
+      runGenerateNotesInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
+    case "get-notes-status": {
+      return { ok: true, data: await notesOp.get() };
+    }
+
+    case "reset-notes": {
+      abortFlags.add("notes");
+      await notesOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "run-generate-tags": {
+      runGenerateTagsInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
+    case "get-tags-status": {
+      return { ok: true, data: await tagsOp.get() };
+    }
+
+    case "reset-tags": {
+      abortFlags.add("tags");
+      await tagsOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "run-duplicates-scan": {
+      runDuplicatesScanInBackground();
+      return { ok: true, data: { started: true } };
+    }
+
+    case "get-duplicates-status": {
+      return { ok: true, data: await duplicatesOp.get() };
+    }
+
+    case "reset-duplicates": {
+      abortFlags.add("duplicates");
+      await duplicatesOp.reset();
+      return { ok: true, message: "Operation reset" };
+    }
+
+    case "abort-operation": {
+      abortFlags.add(message.operation);
+      switch (message.operation) {
+        case "organize": await organizeOp.reset(); break;
+        case "health": await healthOp.reset(); break;
+        case "notes": await notesOp.reset(); break;
+        case "tags": await tagsOp.reset(); break;
+        case "duplicates": await duplicatesOp.reset(); break;
+      }
+      return { ok: true, message: "Operation aborted" };
     }
 
     default:

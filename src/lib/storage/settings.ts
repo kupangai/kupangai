@@ -29,7 +29,7 @@ export const organizationSettingsStorage = {
       )) ?? {
         autoOrganize: false,
         allowNewFolders: true,
-        batchSize: 50,
+        batchSize: 20,
       }
     );
   },

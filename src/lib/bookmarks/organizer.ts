@@ -14,7 +14,10 @@ export function parseAIResponse(
 ): OrganizeSuggestion[] {
   const jsonMatch = raw.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    throw new Error("AI response did not contain valid JSON");
+    const snippet = raw.length > 200 ? raw.slice(0, 200) + "…" : raw;
+    throw new Error(
+      `AI response did not contain valid JSON. Response preview: ${snippet}`,
+    );
   }
 
   const mapping: Record<string, string> = JSON.parse(jsonMatch[0]);

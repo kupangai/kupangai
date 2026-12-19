@@ -15,7 +15,7 @@ export class OpenAICompatProvider implements AIProvider {
     const body = {
       model: this.config.model,
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      max_tokens: options?.maxTokens ?? this.config.maxTokens ?? 4096,
+      max_tokens: options?.maxTokens ?? this.config.maxTokens ?? 8192,
       temperature: options?.temperature ?? this.config.temperature ?? 0.3,
     };
 
@@ -31,7 +31,13 @@ export class OpenAICompatProvider implements AIProvider {
     }
 
     const data = await response.json();
-    return data.choices?.[0]?.message?.content ?? "";
+    const choice = data.choices?.[0];
+    if (choice?.finish_reason === "length") {
+      throw new Error(
+        "AI response was cut off (max tokens reached). Try reducing the batch size in Settings, or increasing the max tokens for your model.",
+      );
+    }
+    return choice?.message?.content ?? "";
   }
 
   async testConnection(): Promise<{ ok: boolean; message: string }> {

@@ -6,6 +6,10 @@
   import NotesManager from "~/components/NotesManager.svelte";
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { sendMessage } from "~/lib/messaging";
+  import {
+    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp,
+    type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation,
+  } from "~/lib/storage/operation";
 
   type Tab = "dashboard" | "organize" | "health" | "duplicates" | "notes" | "tags";
   let activeTab: Tab = $state("dashboard");
@@ -24,6 +28,41 @@
   // Search
   let searchOpen = $state(false);
 
+  // Global activity tracking
+  let healthStatus = $state<HealthOperation["status"]>("idle");
+  let notesStatus = $state<NotesOperation["status"]>("idle");
+  let tagsStatus = $state<TagsOperation["status"]>("idle");
+  let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
+
+  const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
+  const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
+  const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
+  const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; });
+
+  async function loadAllStatuses() {
+    const [h, n, t, d] = await Promise.all([
+      sendMessage({ type: "get-health-status" }),
+      sendMessage({ type: "get-notes-status" }),
+      sendMessage({ type: "get-tags-status" }),
+      sendMessage({ type: "get-duplicates-status" }),
+    ]);
+    if (h.ok && "data" in h) healthStatus = (h.data as HealthOperation).status;
+    if (n.ok && "data" in n) notesStatus = (n.data as NotesOperation).status;
+    if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
+    if (d.ok && "data" in d) duplicatesStatus = (d.data as DuplicatesOperation).status;
+  }
+
+  interface RunningOp { label: string; tab: Tab }
+  let runningOps = $derived.by(() => {
+    const ops: RunningOp[] = [];
+    if (orgOp.status === "analyzing") ops.push({ label: "Organizing", tab: "organize" });
+    if (healthStatus === "running") ops.push({ label: "Health check", tab: "health" });
+    if (notesStatus === "running") ops.push({ label: "Generating notes", tab: "notes" });
+    if (tagsStatus === "running") ops.push({ label: "Generating tags", tab: "tags" });
+    if (duplicatesStatus === "running") ops.push({ label: "Scanning duplicates", tab: "duplicates" });
+    return ops;
+  });
+
   // Dashboard state
   let bookmarkCount = $state<number | null>(null);
   let folderCount = $state<number | null>(null);
@@ -36,21 +75,32 @@
   let cleanLoading = $state(false);
   let cleanMessage = $state("");
 
-  // Organize state
-  type OrgState = "idle" | "loading" | "preview" | "applying" | "done";
-  let orgState: OrgState = $state("idle");
-  let orgError = $state("");
-  let suggestions = $state<
-    {
-      bookmarkId: string;
-      bookmarkTitle: string;
-      bookmarkUrl: string;
-      currentFolder: string;
-      targetFolder: string;
-      isNewFolder: boolean;
-    }[]
-  >([]);
-  let orgResult = $state<{ moved: number; errors: string[] } | null>(null);
+  // Organize state — driven by persistent storage, survives popup close/reopen
+  let orgOp = $state<OrganizeOperation>({
+    status: "idle",
+    progress: null,
+    suggestions: [],
+    result: null,
+    error: null,
+    startedAt: null,
+  });
+
+  let orgState = $derived(orgOp.status === "analyzing" ? "loading" as const : orgOp.status);
+  let orgError = $derived(orgOp.error ?? "");
+  let suggestions = $derived(orgOp.suggestions);
+  let orgResult = $derived(orgOp.result);
+  let orgProgress = $derived(orgOp.progress);
+
+  const unwatchOperation = organizeOp.watch((op) => {
+    orgOp = op;
+  });
+
+  async function loadOrganizeStatus() {
+    const res = await sendMessage({ type: "get-organize-status" });
+    if (res.ok && "data" in res) {
+      orgOp = res.data as OrganizeOperation;
+    }
+  }
 
   async function loadDashboard() {
     const res = await sendMessage({ type: "get-bookmark-tree" });
@@ -65,43 +115,33 @@
   }
 
   async function organize(mode: "all" | "uncategorized") {
-    orgState = "loading";
-    orgError = "";
-    suggestions = [];
-    orgResult = null;
-
     const res = await sendMessage({ type: "organize-bookmarks", mode });
-
     if (!res.ok) {
-      orgError = "error" in res ? (res.error as string) : "Organization failed";
-      orgState = "idle";
-      return;
+      orgOp = {
+        ...orgOp,
+        status: "error",
+        error: "error" in res ? (res.error as string) : "Organization failed",
+      };
     }
+  }
 
-    const data = (res as { data: { suggestions: typeof suggestions } }).data;
-    if (data.suggestions.length === 0) {
-      orgError = "All bookmarks are already well-organized!";
-      orgState = "idle";
-      return;
-    }
-
-    suggestions = data.suggestions;
-    orgState = "preview";
+  async function resetOrganize() {
+    await sendMessage({ type: "reset-organize" });
   }
 
   async function applySuggestions(
     selected: { bookmarkId: string; targetFolder: string }[],
   ) {
-    orgState = "applying";
+    orgOp = { ...orgOp, status: "applying" };
     const res = await sendMessage({
       type: "apply-suggestions",
       suggestions: selected,
     });
 
     if (res.ok && "data" in res) {
-      orgResult = res.data as { moved: number; errors: string[] };
+      const result = res.data as { moved: number; errors: string[] };
+      orgOp = { ...orgOp, status: "done", result };
     }
-    orgState = "done";
     loadDashboard();
   }
 
@@ -138,6 +178,8 @@
 
   loadDashboard();
   loadLicenseStatus();
+  loadOrganizeStatus();
+  loadAllStatuses();
 </script>
 
 <div class="w-[420px] min-h-[520px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
@@ -175,6 +217,33 @@
       </button>
     </div>
   </header>
+
+  {#if runningOps.length > 0}
+    <div class="bg-indigo-50 dark:bg-indigo-900/30 border-b border-indigo-200 dark:border-indigo-800 px-3 py-1.5 flex items-center gap-2">
+      <div class="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <span class="text-[11px] text-indigo-700 dark:text-indigo-300 truncate">
+        {runningOps.length === 1
+          ? runningOps[0].label
+          : `${runningOps.length} operations running`}
+      </span>
+      {#if runningOps.length === 1}
+        <button
+          onclick={() => (activeTab = runningOps[0].tab)}
+          class="ml-auto text-[10px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+        >View</button>
+      {:else}
+        <div class="ml-auto flex gap-1">
+          {#each runningOps as op}
+            <button
+              onclick={() => (activeTab = op.tab)}
+              class="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+              title={op.label}
+            >{op.label.split(" ")[0]}</button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
 
   {#if searchOpen}
     <SearchOverlay onclose={() => (searchOpen = false)} />
@@ -261,7 +330,7 @@
         </div>
       {:else if activeTab === "organize"}
         <div class="space-y-4">
-          {#if orgState === "idle"}
+          {#if orgState === "idle" || orgState === "error"}
             <p class="text-sm text-gray-600 dark:text-gray-400">
               Use AI to organize your bookmarks into logical folders.
             </p>
@@ -281,31 +350,61 @@
               </button>
             </div>
             {#if orgError}
-              <p class="text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 p-3 rounded-md">
-                {orgError}
-              </p>
+              <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
+                <p class="font-medium">Organization failed</p>
+                <p class="text-xs break-words">{orgError}</p>
+              </div>
             {/if}
           {:else if orgState === "loading"}
-            <div class="flex flex-col items-center py-8 space-y-3">
+            <div class="flex flex-col items-center py-6 space-y-4">
               <div
                 class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"
               ></div>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                AI is analyzing your bookmarks...
-              </p>
-              <p class="text-xs text-gray-400 dark:text-gray-500">This may take a moment</p>
+              <div class="text-center space-y-1">
+                <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  AI is analyzing your bookmarks...
+                </p>
+                {#if orgProgress}
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    Batch {orgProgress.processedBatches} of {orgProgress.totalBatches}
+                    &middot; {orgProgress.processedItems}/{orgProgress.totalItems} bookmarks
+                  </p>
+                  <div class="w-48 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 mt-2">
+                    <div
+                      class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                      style="width: {orgProgress.totalBatches > 0 ? (orgProgress.processedBatches / orgProgress.totalBatches) * 100 : 0}%"
+                    ></div>
+                  </div>
+                {:else}
+                  <p class="text-xs text-gray-400 dark:text-gray-500">Preparing...</p>
+                {/if}
+                <button
+                  onclick={() => sendMessage({ type: "abort-operation", operation: "organize" })}
+                  class="mt-2 px-3 py-1 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           {:else if orgState === "preview"}
             <h2 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-              Suggested Moves
+              {suggestions.length > 0 ? `${suggestions.length} Suggested Moves` : 'No changes needed'}
             </h2>
-            <OrganizePreview
-              {suggestions}
-              onapply={applySuggestions}
-              oncancel={() => {
-                orgState = "idle";
-              }}
-            />
+            {#if suggestions.length > 0}
+              <OrganizePreview
+                {suggestions}
+                onapply={applySuggestions}
+                oncancel={resetOrganize}
+              />
+            {:else}
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">All bookmarks are already well-organized!</p>
+              <button
+                onclick={resetOrganize}
+                class="w-full mt-3 px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              >
+                Back
+              </button>
+            {/if}
           {:else if orgState === "applying"}
             <div class="flex flex-col items-center py-8 space-y-3">
               <div
@@ -333,10 +432,7 @@
                 {/if}
               {/if}
               <button
-                onclick={() => {
-                  orgState = "idle";
-                  orgResult = null;
-                }}
+                onclick={resetOrganize}
                 class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
               >
                 Back

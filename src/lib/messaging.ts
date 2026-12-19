@@ -24,7 +24,22 @@ export type MessageRequest =
   | { type: "generate-tags"; bookmarkIds: string[] }
   | { type: "validate-license"; key: string }
   | { type: "get-license-status" }
-  | { type: "clear-license" };
+  | { type: "clear-license" }
+  | { type: "get-organize-status" }
+  | { type: "reset-organize" }
+  | { type: "run-health-check" }
+  | { type: "get-health-status" }
+  | { type: "reset-health" }
+  | { type: "run-generate-notes" }
+  | { type: "get-notes-status" }
+  | { type: "reset-notes" }
+  | { type: "run-generate-tags" }
+  | { type: "get-tags-status" }
+  | { type: "reset-tags" }
+  | { type: "run-duplicates-scan" }
+  | { type: "get-duplicates-status" }
+  | { type: "reset-duplicates" }
+  | { type: "abort-operation"; operation: "organize" | "health" | "notes" | "tags" | "duplicates" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

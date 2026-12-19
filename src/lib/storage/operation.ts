@@ -1,0 +1,219 @@
+import { storage } from "wxt/utils/storage";
+
+// --- Shared types ---
+
+export interface SimpleProgress {
+  current: number;
+  total: number;
+}
+
+export interface BatchProgress {
+  processedBatches: number;
+  totalBatches: number;
+  processedItems: number;
+  totalItems: number;
+}
+
+type OperationStatus = "idle" | "running" | "done" | "error";
+
+// --- Organize ---
+
+export interface OrganizeSuggestion {
+  bookmarkId: string;
+  bookmarkTitle: string;
+  bookmarkUrl: string;
+  currentFolder: string;
+  targetFolder: string;
+  isNewFolder: boolean;
+}
+
+export interface OrganizeOperation {
+  status: "idle" | "analyzing" | "preview" | "applying" | "done" | "error";
+  progress: BatchProgress | null;
+  suggestions: OrganizeSuggestion[];
+  result: { moved: number; errors: string[] } | null;
+  error: string | null;
+  startedAt: number | null;
+}
+
+const ORGANIZE_KEY = "local:organize-operation";
+const ORGANIZE_IDLE: OrganizeOperation = {
+  status: "idle",
+  progress: null,
+  suggestions: [],
+  result: null,
+  error: null,
+  startedAt: null,
+};
+
+export const organizeOp = {
+  async get(): Promise<OrganizeOperation> {
+    return (await storage.getItem<OrganizeOperation>(ORGANIZE_KEY)) ?? ORGANIZE_IDLE;
+  },
+  async set(op: OrganizeOperation): Promise<void> {
+    await storage.setItem(ORGANIZE_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(ORGANIZE_KEY, ORGANIZE_IDLE);
+  },
+  watch(cb: (op: OrganizeOperation) => void): () => void {
+    return storage.watch<OrganizeOperation>(ORGANIZE_KEY, (v) => cb(v ?? ORGANIZE_IDLE));
+  },
+};
+
+// --- Health Check ---
+
+export interface HealthItem {
+  bookmarkId: string;
+  bookmarkTitle: string;
+  bookmarkUrl: string;
+  parentPath: string;
+  status: string;
+  httpStatus?: number;
+  error?: string;
+}
+
+export interface HealthOperation {
+  status: OperationStatus;
+  progress: SimpleProgress | null;
+  results: HealthItem[];
+  error: string | null;
+  startedAt: number | null;
+}
+
+const HEALTH_KEY = "local:health-operation";
+const HEALTH_IDLE: HealthOperation = {
+  status: "idle",
+  progress: null,
+  results: [],
+  error: null,
+  startedAt: null,
+};
+
+export const healthOp = {
+  async get(): Promise<HealthOperation> {
+    return (await storage.getItem<HealthOperation>(HEALTH_KEY)) ?? HEALTH_IDLE;
+  },
+  async set(op: HealthOperation): Promise<void> {
+    await storage.setItem(HEALTH_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(HEALTH_KEY, HEALTH_IDLE);
+  },
+  watch(cb: (op: HealthOperation) => void): () => void {
+    return storage.watch<HealthOperation>(HEALTH_KEY, (v) => cb(v ?? HEALTH_IDLE));
+  },
+};
+
+// --- Notes Generation ---
+
+export interface NotesOperation {
+  status: OperationStatus;
+  progress: BatchProgress | null;
+  generatedCount: number;
+  error: string | null;
+  startedAt: number | null;
+}
+
+const NOTES_KEY = "local:notes-operation";
+const NOTES_IDLE: NotesOperation = {
+  status: "idle",
+  progress: null,
+  generatedCount: 0,
+  error: null,
+  startedAt: null,
+};
+
+export const notesOp = {
+  async get(): Promise<NotesOperation> {
+    return (await storage.getItem<NotesOperation>(NOTES_KEY)) ?? NOTES_IDLE;
+  },
+  async set(op: NotesOperation): Promise<void> {
+    await storage.setItem(NOTES_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(NOTES_KEY, NOTES_IDLE);
+  },
+  watch(cb: (op: NotesOperation) => void): () => void {
+    return storage.watch<NotesOperation>(NOTES_KEY, (v) => cb(v ?? NOTES_IDLE));
+  },
+};
+
+// --- Tags Generation ---
+
+export interface TagsOperation {
+  status: OperationStatus;
+  progress: BatchProgress | null;
+  generatedCount: number;
+  error: string | null;
+  startedAt: number | null;
+}
+
+const TAGS_KEY = "local:tags-operation";
+const TAGS_IDLE: TagsOperation = {
+  status: "idle",
+  progress: null,
+  generatedCount: 0,
+  error: null,
+  startedAt: null,
+};
+
+export const tagsOp = {
+  async get(): Promise<TagsOperation> {
+    return (await storage.getItem<TagsOperation>(TAGS_KEY)) ?? TAGS_IDLE;
+  },
+  async set(op: TagsOperation): Promise<void> {
+    await storage.setItem(TAGS_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(TAGS_KEY, TAGS_IDLE);
+  },
+  watch(cb: (op: TagsOperation) => void): () => void {
+    return storage.watch<TagsOperation>(TAGS_KEY, (v) => cb(v ?? TAGS_IDLE));
+  },
+};
+
+// --- Duplicates ---
+
+export interface DuplicateItem {
+  id: string;
+  title: string;
+  url: string;
+  parentPath: string;
+}
+
+export interface DuplicateGroupData {
+  normalizedUrl: string;
+  type: "exact" | "near" | "title";
+  bookmarks: DuplicateItem[];
+}
+
+export interface DuplicatesOperation {
+  status: OperationStatus;
+  groups: DuplicateGroupData[];
+  error: string | null;
+  startedAt: number | null;
+}
+
+const DUPLICATES_KEY = "local:duplicates-operation";
+const DUPLICATES_IDLE: DuplicatesOperation = {
+  status: "idle",
+  groups: [],
+  error: null,
+  startedAt: null,
+};
+
+export const duplicatesOp = {
+  async get(): Promise<DuplicatesOperation> {
+    return (await storage.getItem<DuplicatesOperation>(DUPLICATES_KEY)) ?? DUPLICATES_IDLE;
+  },
+  async set(op: DuplicatesOperation): Promise<void> {
+    await storage.setItem(DUPLICATES_KEY, op);
+  },
+  async reset(): Promise<void> {
+    await storage.setItem(DUPLICATES_KEY, DUPLICATES_IDLE);
+  },
+  watch(cb: (op: DuplicatesOperation) => void): () => void {
+    return storage.watch<DuplicatesOperation>(DUPLICATES_KEY, (v) => cb(v ?? DUPLICATES_IDLE));
+  },
+};

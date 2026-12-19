@@ -23,7 +23,7 @@ export class GeminiProvider implements AIProvider {
     const body: Record<string, unknown> = {
       contents,
       generationConfig: {
-        maxOutputTokens: options?.maxTokens ?? this.config.maxTokens ?? 4096,
+        maxOutputTokens: options?.maxTokens ?? this.config.maxTokens ?? 8192,
         temperature: options?.temperature ?? this.config.temperature ?? 0.3,
       },
     };
@@ -46,8 +46,14 @@ export class GeminiProvider implements AIProvider {
     }
 
     const data = await response.json();
+    const candidate = data.candidates?.[0];
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      throw new Error(
+        "AI response was cut off (max tokens reached). Try reducing the batch size in Settings, or increasing the max tokens for your model.",
+      );
+    }
     return (
-      data.candidates?.[0]?.content?.parts
+      candidate?.content?.parts
         ?.map((p: { text: string }) => p.text)
         .join("") ?? ""
     );

@@ -11,7 +11,7 @@ export class AnthropicProvider implements AIProvider {
 
     const body: Record<string, unknown> = {
       model: this.config.model,
-      max_tokens: options?.maxTokens ?? this.config.maxTokens ?? 4096,
+      max_tokens: options?.maxTokens ?? this.config.maxTokens ?? 8192,
       temperature: options?.temperature ?? this.config.temperature ?? 0.3,
       messages: nonSystemMessages.map((m) => ({
         role: m.role,
@@ -40,6 +40,11 @@ export class AnthropicProvider implements AIProvider {
     }
 
     const data = await response.json();
+    if (data.stop_reason === "max_tokens") {
+      throw new Error(
+        "AI response was cut off (max tokens reached). Try reducing the batch size in Settings, or increasing the max tokens for your model.",
+      );
+    }
     const textBlocks = data.content?.filter(
       (block: { type: string }) => block.type === "text",
     );
