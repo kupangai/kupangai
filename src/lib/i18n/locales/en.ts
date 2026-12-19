@@ -7,6 +7,7 @@ export const en = {
   "about.source": "Source Code",
   "about.tag": "Tag",
   "about.tagline": "AI-powered bookmark organizer",
+  "about.title": "About",
   "about.version": "Version",
   "about.website": "Website",
   "activity.cleaning": "Cleaning folders",

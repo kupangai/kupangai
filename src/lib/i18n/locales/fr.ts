@@ -7,6 +7,7 @@ export const fr: Record<MessageKey, Message> = {
   "about.source": "Code source",
   "about.tag": "Tag",
   "about.tagline": "Organisateur de favoris propulsé par l'IA",
+  "about.title": "À propos",
   "about.version": "Version",
   "about.website": "Site web",
   "activity.cleaning": "Nettoyage des dossiers",
