@@ -95,3 +95,44 @@ describe("buildTagsPrompt", () => {
     expect(messages[0]!.content).toContain("under 50");
   });
 });
+
+describe("prompt language", () => {
+  const bm = [{ id: "1", title: "T", url: "u" }];
+
+  it("tells categorization to follow the existing folders, else the UI language", () => {
+    const content = buildCategorizationPrompt(["Développement"], bm, true, { language: "French" })[0]!.content;
+    expect(content).toContain("same language as the EXISTING FOLDERS");
+    expect(content).toContain("write them in French");
+  });
+
+  it("uses the localized fallback folder name", () => {
+    const content = buildCategorizationPrompt([], bm, false, { unsortedFolder: "Non classés" })[0]!.content;
+    expect(content).toContain('use "Non classés"');
+  });
+
+  it("keeps the English defaults", () => {
+    const content = buildCategorizationPrompt([], bm, true)[0]!.content;
+    expect(content).toContain("write them in English");
+    expect(content).not.toContain("folder names in English");
+  });
+
+  it("applies the language to single-bookmark prompts", () => {
+    expect(buildSingleBookmarkPrompt(["A"], "T", "u", "French")[0]!.content).toContain("French");
+  });
+
+  it("asks for notes in the language of the user's folders when known", () => {
+    const content = buildNotesPrompt(bm, { language: "French", folderSample: ["Recettes"] })[0]!.content;
+    expect(content).toContain('"Recettes"');
+    expect(content).toContain("If that is unclear, use French");
+    expect(buildNotesPrompt(bm, { language: "French" })[0]!.content).toContain("in French");
+  });
+
+  it("asks for new tags in the language of existing tags", () => {
+    expect(buildTagsPrompt(bm, ["recette"], { language: "French" })[0]!.content).toContain("same language as the existing tags");
+    expect(buildTagsPrompt(bm, [], { language: "French" })[0]!.content).toContain("the tags in French");
+  });
+
+  it("keeps the JSON-only contract", () => {
+    expect(buildNotesPrompt(bm, { language: "French" })[0]!.content).toContain("ONLY with valid JSON");
+  });
+});

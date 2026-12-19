@@ -219,6 +219,7 @@ export const en = {
   "organize.suggestedMoves": { one: "{count} Suggested Move", other: "{count} Suggested Moves" },
   "organize.uncategorized": "Organize Uncategorized",
   "organize.uncategorizedTitle": "Only moves bookmarks sitting loose in a top-level folder (e.g. Bookmarks Bar, Other Bookmarks). Bookmarks already in your own folders are left alone. You review every move before it is applied.",
+  "organize.unsortedFolder": "Unsorted",
   "progress.batches": "Batch {batch} of {batches} · {done}/{total} bookmarks",
   "provider.apiKey": "API Key",
   "provider.apiKeyHelp": "Stored locally in your browser. Leave empty for local providers that don't require a key.",

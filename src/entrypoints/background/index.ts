@@ -42,11 +42,18 @@ import {
   type DuplicateFolderGroupData,
 } from "~/lib/storage/operation";
 import type { MessageRequest } from "~/lib/messaging";
-import { tr } from "~/lib/i18n/background";
+import { tr, getLocale } from "~/lib/i18n/background";
+import { LOCALE_ENGLISH_NAMES } from "~/lib/i18n/core";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
 const AUTO_ORGANIZE_RETRY_ALARM = "auto-organize-retry";
 const ROOT_FOLDER_IDS = new Set(["0", "1", "2", "3", "toolbar_____", "menu________", "unfiled_____", "mobile______"]);
+async function aiLanguageOptions(folderPaths?: string[]) {
+  const language = LOCALE_ENGLISH_NAMES[await getLocale()];
+  const paths = folderPaths ?? getFolderPaths(extractFolders(await getFullTree()));
+  return { language, folderSample: paths.slice(0, 15) };
+}
+
 async function premiumRequired() {
   return { ok: false, error: await tr("error.premiumRequired") } as const;
 }
@@ -122,7 +129,7 @@ async function autoOrganizeSingle(
   const folderPaths = getFolderPaths(folders);
   const provider = createProvider(config);
 
-  const prompt = buildSingleBookmarkPrompt(folderPaths, title, url);
+  const prompt = buildSingleBookmarkPrompt(folderPaths, title, url, LOCALE_ENGLISH_NAMES[await getLocale()]);
   const suggestedFolder = (await provider.chat(prompt)).trim();
   if (!suggestedFolder) return;
 
@@ -294,6 +301,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
         folderPaths,
         batch.map((b) => ({ id: b.id, title: b.title, url: b.url })),
         orgSettings.allowNewFolders,
+        { language: LOCALE_ENGLISH_NAMES[await getLocale()], unsortedFolder: await tr("organize.unsortedFolder") },
       );
       const response = await provider.chat(prompt);
       if (isAborted("organize")) return;
@@ -724,13 +732,14 @@ async function runGenerateNotesInBackground() {
     }
 
     const provider = createProvider(config);
+    const aiLang = await aiLanguageOptions();
     const batches = batchBookmarks(bookmarkData, 30);
     let totalGenerated = 0;
 
     for (let i = 0; i < batches.length; i++) {
       if (isAborted("notes")) return;
       const batch = batches[i]!;
-      const prompt = buildNotesPrompt(batch);
+      const prompt = buildNotesPrompt(batch, aiLang);
       const response = await provider.chat(prompt);
       if (isAborted("notes")) return;
       const jsonMatch = response.match(/\{[\s\S]*\}/);
@@ -808,6 +817,7 @@ async function runGenerateTagsInBackground() {
 
     const existingTags = await tagStorage.getAllTags();
     const provider = createProvider(config);
+    const aiLang = await aiLanguageOptions();
     const batches = batchBookmarks(bookmarkData, 30);
     const allTags: Record<string, string[]> = {};
     let totalGenerated = 0;
@@ -815,7 +825,7 @@ async function runGenerateTagsInBackground() {
     for (let i = 0; i < batches.length; i++) {
       if (isAborted("tags")) return;
       const batch = batches[i]!;
-      const prompt = buildTagsPrompt(batch, existingTags);
+      const prompt = buildTagsPrompt(batch, existingTags, aiLang);
       const response = await provider.chat(prompt);
       if (isAborted("tags")) return;
       const jsonMatch = response.match(/\{[\s\S]*\}/);
@@ -1535,11 +1545,12 @@ async function handleMessage(
         }
 
         const provider = createProvider(config);
+        const aiLang = await aiLanguageOptions();
         const batches = batchBookmarks(bookmarkData, 30);
         const allNotes: Record<string, string> = {};
 
         for (const batch of batches) {
-          const prompt = buildNotesPrompt(batch);
+          const prompt = buildNotesPrompt(batch, aiLang);
           const response = await provider.chat(prompt);
           const jsonMatch = response.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
@@ -1680,11 +1691,12 @@ async function handleMessage(
 
         const existingTags = await tagStorage.getAllTags();
         const provider = createProvider(config);
+        const aiLang = await aiLanguageOptions();
         const batches = batchBookmarks(bookmarkData, 30);
         const allTags: Record<string, string[]> = {};
 
         for (const batch of batches) {
-          const prompt = buildTagsPrompt(batch, existingTags);
+          const prompt = buildTagsPrompt(batch, existingTags, aiLang);
           const response = await provider.chat(prompt);
           const jsonMatch = response.match(/\{[\s\S]*\}/);
           if (jsonMatch) {

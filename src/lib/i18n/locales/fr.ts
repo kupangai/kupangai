@@ -219,6 +219,7 @@ export const fr: Record<MessageKey, Message> = {
   "organize.suggestedMoves": { one: "{count} déplacement suggéré", other: "{count} déplacements suggérés" },
   "organize.uncategorized": "Organiser les favoris non classés",
   "organize.uncategorizedTitle": "Ne déplace que les favoris placés directement dans un dossier de premier niveau (p. ex. la barre de favoris, les autres favoris). Les favoris déjà rangés dans vos dossiers ne sont pas touchés. Vous validez chaque déplacement avant son application.",
+  "organize.unsortedFolder": "Non classés",
   "progress.batches": "Lot {batch} sur {batches} · {done}/{total} favoris",
   "provider.apiKey": "Clé d'API",
   "provider.apiKeyHelp": "Stockée localement dans votre navigateur. Laissez vide pour les fournisseurs locaux qui n'exigent pas de clé.",
