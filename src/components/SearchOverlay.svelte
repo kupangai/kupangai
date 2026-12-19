@@ -30,6 +30,10 @@
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") onclose();
   }
+
+  function focus(node: HTMLElement) {
+    node.focus();
+  }
 </script>
 
 <div class="flex flex-col flex-1 min-h-0">
@@ -42,7 +46,7 @@
         onkeydown={handleKeydown}
         placeholder="Search bookmarks..."
         class="w-full pl-8 pr-8 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-        autofocus
+        use:focus
       />
       <svg class="absolute left-2.5 top-2.5 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -50,6 +54,7 @@
       <button
         onclick={onclose}
         class="absolute right-2 top-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+        title="Close search"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
