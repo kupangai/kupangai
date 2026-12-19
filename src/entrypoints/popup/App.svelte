@@ -319,7 +319,7 @@
               <button
                 onclick={undoLast}
                 disabled={undoLoading}
-                class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 text-left"
+                class="flex-1 min-w-0 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 text-left overflow-hidden"
                 title={lastAction.description}
               >
                 {#if undoLoading}
