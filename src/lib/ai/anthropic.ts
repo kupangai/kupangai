@@ -1,3 +1,4 @@
+import { trSync } from "~/lib/i18n/background";
 import type { AIProvider, ChatMessage, ChatOptions, ProviderConfig } from "./types";
 
 export class AnthropicProvider implements AIProvider {
@@ -36,13 +37,13 @@ export class AnthropicProvider implements AIProvider {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Anthropic API error (${response.status}): ${text}`);
+      throw new Error(trSync("error.apiError", { provider: "Anthropic", status: response.status, body: text }));
     }
 
     const data = await response.json();
     if (data.stop_reason === "max_tokens") {
       throw new Error(
-        "AI response was cut off (max tokens reached). Try reducing the batch size in Settings, or increasing the max tokens for your model.",
+        trSync("error.cutOff"),
       );
     }
     const textBlocks = data.content?.filter(
@@ -60,7 +61,7 @@ export class AnthropicProvider implements AIProvider {
     } catch (e) {
       return {
         ok: false,
-        message: e instanceof Error ? e.message : "Connection failed",
+        message: e instanceof Error ? e.message : trSync("error.connectionFailed"),
       };
     }
   }

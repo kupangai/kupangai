@@ -11,13 +11,13 @@ export function parseAIResponse(
   raw: string,
   bookmarks: FlatBookmark[],
   existingFolderPaths: string[],
+  invalidJsonMessage: (preview: string) => string = (preview) =>
+    `AI response did not contain valid JSON. Response preview: ${preview}`,
 ): OrganizeSuggestion[] {
   const jsonMatch = raw.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     const snippet = raw.length > 200 ? raw.slice(0, 200) + "…" : raw;
-    throw new Error(
-      `AI response did not contain valid JSON. Response preview: ${snippet}`,
-    );
+    throw new Error(invalidJsonMessage(snippet));
   }
 
   const mapping: Record<string, string> = JSON.parse(jsonMatch[0]);

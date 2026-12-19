@@ -1,3 +1,4 @@
+import { trSync } from "~/lib/i18n/background";
 import type { FlatBookmark } from "./tree";
 
 export type HealthStatus =
@@ -62,7 +63,7 @@ export async function checkUrl(
       }
       return {
         status: "error",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : trSync("error.network"),
       };
     }
   }

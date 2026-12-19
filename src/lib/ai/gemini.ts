@@ -1,3 +1,4 @@
+import { trSync } from "~/lib/i18n/background";
 import type { AIProvider, ChatMessage, ChatOptions, ProviderConfig } from "./types";
 
 interface GeminiContent {
@@ -42,14 +43,14 @@ export class GeminiProvider implements AIProvider {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Gemini API error (${response.status}): ${text}`);
+      throw new Error(trSync("error.apiError", { provider: "Gemini", status: response.status, body: text }));
     }
 
     const data = await response.json();
     const candidate = data.candidates?.[0];
     if (candidate?.finishReason === "MAX_TOKENS") {
       throw new Error(
-        "AI response was cut off (max tokens reached). Try reducing the batch size in Settings, or increasing the max tokens for your model.",
+        trSync("error.cutOff"),
       );
     }
     return (
@@ -68,7 +69,7 @@ export class GeminiProvider implements AIProvider {
     } catch (e) {
       return {
         ok: false,
-        message: e instanceof Error ? e.message : "Connection failed",
+        message: e instanceof Error ? e.message : trSync("error.connectionFailed"),
       };
     }
   }

@@ -42,7 +42,7 @@ import {
   type DuplicateFolderGroupData,
 } from "~/lib/storage/operation";
 import type { MessageRequest } from "~/lib/messaging";
-import { tr, getLocale } from "~/lib/i18n/background";
+import { tr, trSync, getLocale } from "~/lib/i18n/background";
 import { LOCALE_ENGLISH_NAMES } from "~/lib/i18n/core";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
@@ -305,7 +305,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
       );
       const response = await provider.chat(prompt);
       if (isAborted("organize")) return;
-      const suggestions = parseAIResponse(response, batch, folderPaths);
+      const suggestions = parseAIResponse(response, batch, folderPaths, (preview) => trSync("error.invalidJson", { preview }));
 
       for (const s of suggestions) {
         if (s.targetFolder !== s.bookmark.parentPath) {
@@ -345,7 +345,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
       await organizeOp.set({
         ...op,
         status: "error",
-        error: e instanceof Error ? e.message : "Organization failed",
+        error: e instanceof Error ? e.message : trSync("organize.failed"),
       });
     }
   }
@@ -423,7 +423,7 @@ async function runApplySuggestionsInBackground(
         ...op,
         status: "error",
         applyProgress: null,
-        error: e instanceof Error ? e.message : "Apply failed",
+        error: e instanceof Error ? e.message : trSync("error.applyFailed"),
       });
     }
   }
@@ -513,7 +513,7 @@ async function runHealthCheckInBackground() {
         deleteProgress: null,
         replaceProgress: null,
         results: [],
-        error: e instanceof Error ? e.message : "Health check failed",
+        error: e instanceof Error ? e.message : trSync("health.failed"),
         startedAt: null,
       });
     }
@@ -616,7 +616,7 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
         deleteProgress: null,
         replaceProgress: null,
         results: remaining,
-        error: e instanceof Error ? e.message : "Bulk deletion failed",
+        error: e instanceof Error ? e.message : trSync("error.bulkDeleteFailed"),
         startedAt: null,
       });
     }
@@ -694,7 +694,7 @@ async function runBulkReplaceWithArchiveInBackground() {
         deleteProgress: null,
         replaceProgress: null,
         results: current.results,
-        error: e instanceof Error ? e.message : "Bulk replace failed",
+        error: e instanceof Error ? e.message : trSync("error.bulkReplaceFailed"),
         startedAt: null,
       });
     }
@@ -778,7 +778,7 @@ async function runGenerateNotesInBackground(regenerate = false) {
         status: "error",
         progress: null,
         generatedCount: 0,
-        error: e instanceof Error ? e.message : "Note generation failed",
+        error: e instanceof Error ? e.message : trSync("error.notesFailed"),
         startedAt: null,
       });
     }
@@ -884,7 +884,7 @@ async function runGenerateTagsInBackground(regenerate = false) {
         status: "error",
         progress: null,
         generatedCount: 0,
-        error: e instanceof Error ? e.message : "Tag generation failed",
+        error: e instanceof Error ? e.message : trSync("error.tagsFailed"),
         startedAt: null,
       });
     }
@@ -936,7 +936,7 @@ async function runDuplicatesScanInBackground() {
         groups: [],
         folderGroups: [],
         deleteProgress: null,
-        error: e instanceof Error ? e.message : "Duplicate scan failed",
+        error: e instanceof Error ? e.message : trSync("error.scanFailed"),
         startedAt: null,
       });
     }
@@ -1004,7 +1004,7 @@ async function runBulkDeleteDuplicatesInBackground() {
         groups: remaining,
         folderGroups: current.folderGroups,
         deleteProgress: null,
-        error: e instanceof Error ? e.message : "Bulk deletion failed",
+        error: e instanceof Error ? e.message : trSync("error.bulkDeleteFailed"),
         startedAt: null,
       });
     }
@@ -1070,7 +1070,7 @@ async function runCleanFoldersInBackground() {
         status: "error",
         progress: null,
         removedCount: 0,
-        error: e instanceof Error ? e.message : "Cleanup failed",
+        error: e instanceof Error ? e.message : trSync("dashboard.cleanFailed"),
       });
     }
   }
@@ -1233,7 +1233,7 @@ async function runMergeFoldersInBackground() {
         status: "error",
         progress: null,
         mergedCount: 0,
-        error: e instanceof Error ? e.message : "Merge failed",
+        error: e instanceof Error ? e.message : trSync("dashboard.mergeFailed"),
       });
     }
   }
@@ -1260,7 +1260,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "AI chat failed",
+          error: e instanceof Error ? e.message : trSync("error.chatFailed"),
         };
       }
     }
@@ -1275,7 +1275,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Failed to read bookmarks",
+          error: e instanceof Error ? e.message : trSync("error.readBookmarks"),
         };
       }
     }
@@ -1315,7 +1315,7 @@ async function handleMessage(
         } catch (e) {
           return {
             ok: false,
-            error: e instanceof Error ? e.message : "URL check failed",
+            error: e instanceof Error ? e.message : trSync("error.urlCheckFailed"),
           };
         }
       }
@@ -1351,7 +1351,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Health check failed",
+          error: e instanceof Error ? e.message : trSync("health.failed"),
         };
       }
     }
@@ -1363,7 +1363,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Wayback check failed",
+          error: e instanceof Error ? e.message : trSync("error.waybackFailed"),
         };
       }
     }
@@ -1389,7 +1389,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Duplicate scan failed",
+          error: e instanceof Error ? e.message : trSync("error.scanFailed"),
         };
       }
     }
@@ -1420,7 +1420,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Delete failed",
+          error: e instanceof Error ? e.message : trSync("error.deleteFailed"),
         };
       }
     }
@@ -1436,7 +1436,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Failed to load history",
+          error: e instanceof Error ? e.message : trSync("error.loadHistory"),
         };
       }
     }
@@ -1472,7 +1472,7 @@ async function handleMessage(
         }
         return { ok: true, data: { merged: duplicateIds.length } };
       } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : "Merge failed" };
+        return { ok: false, error: e instanceof Error ? e.message : trSync("dashboard.mergeFailed") };
       }
     }
 
@@ -1522,7 +1522,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Search failed",
+          error: e instanceof Error ? e.message : trSync("error.searchFailed"),
         };
       }
     }
@@ -1568,7 +1568,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Note generation failed",
+          error: e instanceof Error ? e.message : trSync("error.notesFailed"),
         };
       }
     }
@@ -1584,7 +1584,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Failed to load notes",
+          error: e instanceof Error ? e.message : trSync("error.loadNotes"),
         };
       }
     }
@@ -1596,7 +1596,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Failed to save note",
+          error: e instanceof Error ? e.message : trSync("error.saveNote"),
         };
       }
     }
@@ -1729,7 +1729,7 @@ async function handleMessage(
       } catch (e) {
         return {
           ok: false,
-          error: e instanceof Error ? e.message : "Tag generation failed",
+          error: e instanceof Error ? e.message : trSync("error.tagsFailed"),
         };
       }
     }

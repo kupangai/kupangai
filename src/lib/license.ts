@@ -1,3 +1,4 @@
+import { trSync } from "~/lib/i18n/background";
 import { storage } from "wxt/utils/storage";
 
 export interface LicenseInfo {
@@ -54,16 +55,16 @@ export async function validateLicenseKey(
 
     if (!res.ok) {
       const text = await res.text();
-      return { valid: false, error: `Validation failed (${res.status}): ${text}` };
+      return { valid: false, error: trSync("license.validationFailed", { status: res.status, body: text }) };
     }
 
     const data: { status: string } = await res.json();
     const valid = data.status === "granted";
-    return { valid, error: valid ? undefined : `License status: ${data.status}` };
+    return { valid, error: valid ? undefined : trSync("license.statusIs", { status: data.status }) };
   } catch (e) {
     return {
       valid: false,
-      error: e instanceof Error ? e.message : "Network error during validation",
+      error: e instanceof Error ? e.message : trSync("license.networkError"),
     };
   }
 }
