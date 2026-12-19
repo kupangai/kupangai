@@ -54,12 +54,12 @@
     licenseError = false;
     const res = await sendMessage({ type: "validate-license", key: licenseKey.trim() });
     if (res.ok) {
-      licenseMessage = "message" in res ? (res.message as string) : "License activated!";
+      licenseMessage = "message" in res ? (res.message as string) : t("license.activated");
       licenseError = false;
       licenseKey = "";
       await loadLicenseStatus();
     } else {
-      licenseMessage = "error" in res ? (res.error as string) : "Activation failed";
+      licenseMessage = "error" in res ? (res.error as string) : t("license.activationFailed");
       licenseError = true;
     }
     licenseLoading = false;
@@ -70,7 +70,7 @@
     await sendMessage({ type: "clear-license" });
     licenseActive = false;
     licenseMasked = null;
-    licenseMessage = "License removed";
+    licenseMessage = t("license.removed");
     licenseError = false;
     setTimeout(() => (licenseMessage = ""), 3000);
   }
@@ -104,7 +104,7 @@
       </div>
       <div>
         <h1 class="text-xl font-bold">Kupangai</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Settings</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{t("options.title")}</p>
       </div>
     </header>
 
@@ -115,7 +115,7 @@
         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
         </svg>
-        Settings saved!
+        {t("options.saved")}
       </div>
     {/if}
 
@@ -146,7 +146,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" />
             </svg>
           </div>
-          <h2 class="text-sm font-semibold">AI Provider</h2>
+          <h2 class="text-sm font-semibold">{t("options.provider")}</h2>
         </div>
         <div class="p-6">
           <ProviderForm />
@@ -161,7 +161,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
             </svg>
           </div>
-          <h2 class="text-sm font-semibold">Organization</h2>
+          <h2 class="text-sm font-semibold">{t("options.organization")}</h2>
         </div>
         <div class="p-6 space-y-5">
           <label class="flex items-start gap-3 cursor-pointer group">
@@ -172,9 +172,9 @@
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Auto-organize new bookmarks</span>
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.autoOrganize")}</span>
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Automatically categorize bookmarks when you add them
+                {t("options.autoOrganizeDesc")}
               </p>
             </div>
           </label>
@@ -189,9 +189,9 @@
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Allow creating new folders</span>
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.allowNewFolders")}</span>
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Let AI create new folders if no existing one fits
+                {t("options.allowNewFoldersDesc")}
               </p>
             </div>
           </label>
@@ -200,7 +200,7 @@
 
           <div>
             <label for="batch-size" class="block text-sm font-medium mb-1.5">
-              Batch size
+              {t("options.batchSize")}
             </label>
             <div class="flex items-center gap-3">
               <input
@@ -212,7 +212,7 @@
                 onchange={saveOrgSettings}
                 class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
               />
-              <span class="text-xs text-gray-500 dark:text-gray-400">bookmarks per AI request</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{t("options.batchSizeUnit")}</span>
             </div>
           </div>
         </div>
@@ -226,7 +226,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
             </svg>
           </div>
-          <h2 class="text-sm font-semibold">Health Checks</h2>
+          <h2 class="text-sm font-semibold">{t("options.healthChecks")}</h2>
         </div>
         <div class="p-6 space-y-5">
           <label class="flex items-start gap-3 cursor-pointer group">
@@ -237,9 +237,9 @@
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
-              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Periodic link checking</span>
+              <span class="text-sm font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t("options.periodic")}</span>
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Automatically check for broken bookmarks on a schedule
+                {t("options.periodicDesc")}
               </p>
             </div>
           </label>
@@ -248,7 +248,7 @@
             <div class="border-t border-gray-100 dark:border-gray-800"></div>
             <div>
               <label for="check-interval" class="block text-sm font-medium mb-1.5">
-                Check interval
+                {t("options.interval")}
               </label>
               <div class="flex items-center gap-3">
                 <input
@@ -260,7 +260,7 @@
                   onchange={saveHealthSettings}
                   class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                 />
-                <span class="text-xs text-gray-500 dark:text-gray-400">hours between checks</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{t("options.intervalUnit")}</span>
               </div>
             </div>
           {/if}
@@ -269,7 +269,7 @@
 
           <div>
             <label for="timeout" class="block text-sm font-medium mb-1.5">
-              Request timeout
+              {t("options.timeout")}
             </label>
             <div class="flex items-center gap-3">
               <input
@@ -282,7 +282,7 @@
                 onchange={saveHealthSettings}
                 class="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
               />
-              <span class="text-xs text-gray-500 dark:text-gray-400">milliseconds</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{t("options.timeoutUnit")}</span>
             </div>
           </div>
         </div>
@@ -303,7 +303,7 @@
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                Active
+                {t("license.active")}
               </span>
             {/if}
           </div>
@@ -312,28 +312,28 @@
           {#if licenseActive}
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-sm font-medium">License key</p>
+                <p class="text-sm font-medium">{t("license.key")}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">{licenseMasked}</p>
               </div>
               <button
                 onclick={removeLicense}
                 class="px-3 py-1.5 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
               >
-                Remove
+                {t("common.remove")}
               </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">
-              All premium features are unlocked: auto-organize, AI tags, AI notes, scheduled health checks, and exports.
+              {t("license.allUnlocked")}
             </p>
           {:else}
             <p class="text-sm text-gray-600 dark:text-gray-400">
-              Unlock premium features: auto-organize, AI-generated tags &amp; notes, scheduled health checks, full re-organization, and CSV/JSON exports.
+              {t("license.unlock")}
             </p>
             <div class="flex gap-2">
               <input
                 type="text"
                 bind:value={licenseKey}
-                placeholder="Enter your license key"
+                placeholder={t("license.placeholder")}
                 class="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-mono"
               />
               <button
@@ -341,11 +341,11 @@
                 disabled={licenseLoading || !licenseKey.trim()}
                 class="px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
               >
-                {licenseLoading ? "Validating..." : "Activate"}
+                {licenseLoading ? t("license.validating") : t("license.activate")}
               </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">
-              Get a license at <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 underline">kupang.ai</a>
+              {t("license.getAt")} <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 underline">kupang.ai</a>
             </p>
           {/if}
           {#if licenseMessage}
@@ -377,7 +377,7 @@
             </div>
             <div>
               <p class="text-sm font-semibold">Kupangai</p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">AI-powered bookmark organizer</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{t("about.tagline")}</p>
             </div>
           </div>
 
@@ -385,16 +385,16 @@
 
           <dl class="text-xs space-y-2">
             <div class="flex justify-between">
-              <dt class="text-gray-500 dark:text-gray-400">Version</dt>
+              <dt class="text-gray-500 dark:text-gray-400">{t("about.version")}</dt>
               <dd class="font-mono font-medium">{__GIT_TAG__ || "0.1.0"}</dd>
             </div>
             <div class="flex justify-between">
-              <dt class="text-gray-500 dark:text-gray-400">Build</dt>
+              <dt class="text-gray-500 dark:text-gray-400">{t("about.build")}</dt>
               <dd class="font-mono font-medium text-gray-600 dark:text-gray-300" title={__COMMIT_SHA__}>{__COMMIT_SHA_SHORT__ || "dev"}</dd>
             </div>
             {#if __GIT_TAG__}
               <div class="flex justify-between">
-                <dt class="text-gray-500 dark:text-gray-400">Tag</dt>
+                <dt class="text-gray-500 dark:text-gray-400">{t("about.tag")}</dt>
                 <dd class="font-mono font-medium">{__GIT_TAG__}</dd>
               </div>
             {/if}
@@ -403,13 +403,13 @@
           <div class="border-t border-gray-100 dark:border-gray-800"></div>
 
           <div class="flex flex-wrap gap-3 text-xs">
-            <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Website</a>
-            <a href="https://github.com/kupangai/kupangai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Source Code</a>
-            <a href="https://github.com/kupangai/kupangai/issues" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Report a Bug</a>
+            <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">{t("about.website")}</a>
+            <a href="https://github.com/kupangai/kupangai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">{t("about.source")}</a>
+            <a href="https://github.com/kupangai/kupangai/issues" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">{t("about.bug")}</a>
           </div>
 
           <p class="text-[10px] text-gray-400 dark:text-gray-600">
-            Licensed under AGPL-3.0
+            {t("about.license")}
           </p>
         </div>
       </section>
