@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "~/lib/i18n/index.svelte";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
   import { sendMessage } from "~/lib/messaging";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -96,9 +97,9 @@
         {/if}
       </div>
     {:else if query.trim()}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">{t("search.none")}</p>
+      <EmptyState variant="empty" title={t("search.none")} />
     {:else}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">{t("search.hint")}</p>
+      <EmptyState variant="search" message={t("search.hint")} />
     {/if}
   </div>
 </div>

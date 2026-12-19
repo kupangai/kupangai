@@ -5,14 +5,15 @@
   import TagManager from "~/components/TagManager.svelte";
   import NotesManager from "~/components/NotesManager.svelte";
   import SearchOverlay from "~/components/SearchOverlay.svelte";
+  import { storage } from "wxt/utils/storage";
+  import { settingsStorage } from "~/lib/storage/settings";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
   import ProNotice from "~/components/ui/ProNotice.svelte";
   import { isPro as proActive } from "~/lib/license-state.svelte";
   import { sendMessage } from "~/lib/messaging";
-  import { t, currentLocale } from "~/lib/i18n/index.svelte";
-  import { describeAction } from "~/lib/i18n/actions";
-  import type { ActionEntry } from "~/lib/storage/history";
+  import { t } from "~/lib/i18n/index.svelte";
   import {
     organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, mergeFoldersOp, autoOrganizeRetryQueue,
     type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation, type MergeFoldersOperation,
@@ -36,6 +37,9 @@
   let cleanOp = $state<CleanFoldersOperation>({ status: "idle", progress: null, removedCount: 0, error: null });
   let mergeOp = $state<MergeFoldersOperation>({ status: "idle", progress: null, mergedCount: 0, error: null });
   let retryQueueCount = $state(0);
+  let hasProvider = $state(true);
+  settingsStorage.get().then((c) => { hasProvider = !!c; });
+  storage.watch("local:providerConfig", (c) => { hasProvider = !!c; });
 
   const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
   const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
@@ -84,20 +88,6 @@
   // Dashboard state
   let bookmarkCount = $state<number | null>(null);
   let folderCount = $state<number | null>(null);
-
-  // Undo state
-  let undoLoading = $state(false);
-  let undoMessage = $state("");
-  let lastAction = $state<ActionEntry | null>(null);
-  let lastActionLabel = $derived(lastAction ? describeAction(currentLocale(), lastAction) : "");
-
-  async function loadLastAction() {
-    const res = await sendMessage({ type: "get-history" });
-    if (res.ok && "data" in res) {
-      const entries = (res.data as { entries: ActionEntry[] }).entries;
-      lastAction = entries.length > 0 ? entries[0]! : null;
-    }
-  }
 
   // Organize state — driven by persistent storage, survives popup close/reopen
   let orgOp = $state<OrganizeOperation>({
@@ -162,21 +152,6 @@
     await sendMessage({ type: "run-apply-suggestions", suggestions: selected });
   }
 
-  async function undoLast() {
-    undoLoading = true;
-    undoMessage = "";
-    const res = await sendMessage({ type: "undo" });
-    if (res.ok) {
-      undoMessage = "message" in res ? (res.message as string) : t("dashboard.undone");
-    } else {
-      undoMessage = "error" in res ? (res.error as string) : t("dashboard.undoFailed");
-    }
-    undoLoading = false;
-    loadDashboard();
-    loadLastAction();
-    setTimeout(() => (undoMessage = ""), 3000);
-  }
-
   interface PendingConfirm {
     message: string;
     confirmLabel: string;
@@ -216,7 +191,6 @@
   loadDashboard();
   loadOrganizeStatus();
   loadAllStatuses();
-  loadLastAction();
 </script>
 
 <div class="app-root w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
@@ -331,21 +305,6 @@
           </div>
 
           <div class="flex gap-2">
-            {#if lastAction}
-              <button
-                onclick={undoLast}
-                disabled={undoLoading}
-                class="flex-1 min-w-0 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 text-left overflow-hidden"
-                title={lastActionLabel}
-              >
-                {#if undoLoading}
-                  {t("dashboard.undoing")}
-                {:else}
-                  <span class="block">{t("dashboard.undo")}</span>
-                  <span class="block text-[10px] text-gray-400 dark:text-gray-500 truncate">{lastActionLabel}</span>
-                {/if}
-              </button>
-            {/if}
             {#if cleanOp.status === "idle" && !pendingConfirm}
               <button
                 onclick={cleanEmptyFolders}
@@ -374,10 +333,6 @@
               onconfirm={pendingConfirm.action}
               oncancel={() => (pendingConfirm = null)}
             />
-          {/if}
-
-          {#if undoMessage}
-            <p class="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded">{undoMessage}</p>
           {/if}
 
           {#if cleanOp.status === "running"}
@@ -496,24 +451,22 @@
             <ProNotice message={t("pro.notice.dashboard")} />
           {/if}
 
-          <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">
-            {t("dashboard.configureBefore")}
-            <button
-              class="text-indigo-600 dark:text-indigo-400 underline"
-              onclick={() => browser.runtime.openOptionsPage()}
-            >
-              {t("header.settings")}
-            </button>
-            {t("dashboard.configureAfter")}
-          </p>
+          {#if !hasProvider}
+            <EmptyState variant="settings" message={t("dashboard.noProvider")}>
+              <button
+                onclick={() => browser.runtime.openOptionsPage()}
+                class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
+              >
+                {t("dashboard.openSettings")}
+              </button>
+            </EmptyState>
+          {/if}
         </div>
       {:else if activeTab === "organize"}
         <div class="fill-root space-y-4">
           {#if orgState === "idle" || orgState === "error"}
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-              {t("organize.intro")}
-            </p>
-            <div class="space-y-2">
+            <EmptyState variant="organize" message={t("organize.intro")}>
+              <div class="space-y-2">
               <button
                 onclick={() => organize("uncategorized")}
                 title={t("organize.uncategorizedTitle")}
@@ -531,6 +484,7 @@
                 {#if !isPro}<ProBadge />{/if}
               </button>
             </div>
+            </EmptyState>
             {#if orgError}
               <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
                 <p class="font-medium">{t("organize.failed")}</p>
@@ -578,13 +532,14 @@
                 oncancel={resetOrganize}
               />
             {:else}
-              <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t("organize.allGood")}</p>
-              <button
+              <EmptyState variant="success" title={t("organize.allGood")}>
+                <button
                 onclick={resetOrganize}
                 class="w-full mt-3 px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
               >
                 {t("common.back")}
               </button>
+              </EmptyState>
             {/if}
           {:else if orgState === "applying"}
             <div class="flex flex-col items-center py-6 space-y-4">

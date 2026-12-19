@@ -11,7 +11,6 @@ export type MessageRequest =
   | { type: "check-wayback"; url: string }
   | { type: "find-duplicates" }
   | { type: "delete-bookmarks"; ids: string[] }
-  | { type: "undo" }
   | { type: "get-history" }
   | { type: "clean-empty-folders" }
   | { type: "search-bookmarks"; query: string }

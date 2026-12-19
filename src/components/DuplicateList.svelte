@@ -2,6 +2,7 @@
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
   import { t, formatDate } from "~/lib/i18n/index.svelte";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
   import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -171,15 +172,14 @@
 
 <div class="fill-root space-y-4">
   {#if op.status === "idle" || op.status === "error"}
-    <p class="text-sm text-gray-600 dark:text-gray-400">
-      {t("duplicates.intro")}
-    </p>
-    <button
+    <EmptyState variant="duplicates" message={t("duplicates.intro")}>
+      <button
       onclick={scan}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
     >
       {t("duplicates.scan")}
     </button>
+    </EmptyState>
     {#if op.error}
       <div class="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-md space-y-1">
         <p class="font-medium">{t("duplicates.scanFailed")}</p>
@@ -320,9 +320,7 @@
         </div>
       {/each}
       {#if op.groups.length === 0}
-        <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          {t("duplicates.none")}
-        </p>
+        <EmptyState variant="success" title={t("duplicates.none")} />
       {/if}
       {#if visibleGroupCount < op.groups.length}
         <button
@@ -406,9 +404,7 @@
     {/if}
 
     {#if op.groups.length === 0 && op.folderGroups.length === 0}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-2">
-        {t("duplicates.clean")}
-      </p>
+      <EmptyState variant="success" title={t("duplicates.clean")} />
     {/if}
 
     <button

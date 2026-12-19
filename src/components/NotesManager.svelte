@@ -5,6 +5,7 @@
   import ProNotice from "~/components/ui/ProNotice.svelte";
   import { isPro as proActive } from "~/lib/license-state.svelte";
   import { t } from "~/lib/i18n/index.svelte";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
   import { notesOp, type NotesOperation } from "~/lib/storage/operation";
 
   interface BookmarkItem {
@@ -124,15 +125,14 @@
     <ProNotice message={t("pro.notice.notes")} />
   {/if}
   {#if viewState === "idle"}
-    <p class="text-sm text-gray-600 dark:text-gray-400">
-      {t("notes.intro")}
-    </p>
-    <button
+    <EmptyState variant="notes" message={t("notes.intro")}>
+      <button
       onclick={loadBookmarks}
       class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
     >
       {t("notes.load")}
     </button>
+    </EmptyState>
   {:else if viewState === "loading"}
     <div class="flex flex-col items-center py-8 space-y-3">
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
@@ -264,7 +264,7 @@
         </div>
       {/each}
       {#if bookmarks.length === 0}
-        <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">{t("notes.noBookmarks")}</p>
+        <EmptyState variant="empty" title={t("notes.noBookmarks")} />
       {/if}
       {#if visibleCount < bookmarks.length}
         <button

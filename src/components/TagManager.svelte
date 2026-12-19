@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tagStorage } from "~/lib/storage/tags";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import ProNotice from "~/components/ui/ProNotice.svelte";
@@ -138,9 +139,7 @@
         </div>
       {/each}
       {#if bookmarksForTag.length === 0}
-        <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-          {t("tags.noneForTag")}
-        </p>
+        <EmptyState variant="empty" title={t("tags.noneForTag")} />
       {/if}
       {#if visibleBookmarkCount < bookmarksForTag.length}
         <button
@@ -251,9 +250,7 @@
         </button>
       {/if}
     {:else if !isGenerating}
-      <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
-        {t("tags.empty")}
-      </p>
+      <EmptyState variant="tags" message={t("tags.empty")} />
     {/if}
   {/if}
 </div>

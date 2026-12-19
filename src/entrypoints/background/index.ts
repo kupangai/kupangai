@@ -1425,10 +1425,6 @@ async function handleMessage(
       }
     }
 
-    case "undo": {
-      return historyStorage.undo();
-    }
-
     case "get-history": {
       try {
         const entries = await historyStorage.getAll();
