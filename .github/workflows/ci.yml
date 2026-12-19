@@ -54,3 +54,27 @@ jobs:
       - run: npm ci
       - run: npx wxt prepare
       - run: npx vitest run --passWithNoTests
+
+  build-safari:
+    name: Build (Safari, macOS compile check)
+    runs-on: macos-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: npm ci
+      - run: npx wxt build --browser safari
+      - name: Convert to a Safari web extension Xcode project
+        run: |
+          xcrun safari-web-extension-converter .output/safari-mv2 \
+            --project-location "$RUNNER_TEMP/safari" \
+            --app-name Kupangai \
+            --bundle-identifier ai.kupang.kupangai \
+            --macos-only --no-open --no-prompt --force
+      - name: Build the Xcode project (unsigned)
+        run: |
+          xcodebuild build \
+            -project "$RUNNER_TEMP/safari/Kupangai/Kupangai.xcodeproj" \
+            -scheme Kupangai \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
