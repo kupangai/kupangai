@@ -220,7 +220,7 @@
   loadLastAction();
 </script>
 
-<div class="w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
+<div class="app-root w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
   <header class="bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
     <h1 class="text-lg font-semibold">Kupangai</h1>
     <div class="flex items-center gap-1">
@@ -310,7 +310,7 @@
       {/each}
     </nav>
 
-    <main class="flex-1 p-4 overflow-y-auto">
+    <main class="flex-1 min-h-0 p-4 overflow-y-auto">
       {#if activeTab === "dashboard"}
         <div class="space-y-4">
           <h2 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
@@ -505,7 +505,7 @@
           </p>
         </div>
       {:else if activeTab === "organize"}
-        <div class="space-y-4">
+        <div class="fill-root space-y-4">
           {#if orgState === "idle" || orgState === "error"}
             <p class="text-sm text-gray-600 dark:text-gray-400">
               Use AI to organize your bookmarks into logical folders.

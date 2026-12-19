@@ -107,7 +107,7 @@
   loadGenStatus();
 </script>
 
-<div class="space-y-4">
+<div class="fill-root space-y-4">
   {#if viewState === "idle"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       AI-generated descriptions for your bookmarks. Useful for identifying cryptic or untitled bookmarks.
@@ -179,7 +179,7 @@
       </p>
     {/if}
 
-    <div class="max-h-[340px] overflow-y-auto space-y-1">
+    <div class="fill-list max-h-[340px] overflow-y-auto space-y-1">
       {#each visibleBookmarks as bookmark}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           {#if editingId === bookmark.id}

@@ -176,7 +176,7 @@
   loadStatus();
 </script>
 
-<div class="space-y-4">
+<div class="fill-root space-y-4">
   {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Find duplicate bookmarks and folders.
@@ -276,7 +276,7 @@
       {/if}
     {/if}
 
-    <div class="max-h-[300px] overflow-y-auto space-y-3">
+    <div class="fill-list max-h-[300px] overflow-y-auto space-y-3">
       {#each visibleGroups as group, gi}
         <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
           <div class="flex items-center justify-between mb-2">

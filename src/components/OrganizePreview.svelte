@@ -46,7 +46,7 @@
   let visibleItems = $derived(items.slice(0, visibleCount));
 </script>
 
-<div class="space-y-3">
+<div class="fill-root space-y-3">
   <div class="flex items-center justify-between">
     <p class="text-sm text-gray-600 dark:text-gray-400">
       {selectedCount} of {items.length} bookmarks selected to move
@@ -59,7 +59,7 @@
     </button>
   </div>
 
-  <div class="max-h-[320px] overflow-y-auto space-y-1">
+  <div class="fill-list max-h-[320px] overflow-y-auto space-y-1">
     {#each visibleItems as item, i}
       <label
         class="flex items-start gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"

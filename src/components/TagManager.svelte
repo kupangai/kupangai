@@ -86,7 +86,7 @@
   loadGenStatus();
 </script>
 
-<div class="space-y-4">
+<div class="fill-root space-y-4">
   {#if loading}
     <div class="flex justify-center py-4">
       <div class="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
@@ -110,7 +110,7 @@
       </h3>
     </div>
 
-    <div class="max-h-[350px] overflow-y-auto space-y-1">
+    <div class="fill-list max-h-[350px] overflow-y-auto space-y-1">
       {#each visibleBookmarksForTag as bookmark}
         <div class="flex items-start justify-between gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800">
           <div class="min-w-0 flex-1">

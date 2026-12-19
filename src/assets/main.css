@@ -109,3 +109,19 @@
     }
   }
 }
+
+html.sidepanel .app-root {
+  height: 100%;
+}
+
+html.sidepanel .fill-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+html.sidepanel .fill-list {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}

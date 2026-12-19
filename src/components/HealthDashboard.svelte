@@ -159,7 +159,7 @@
   loadStatus();
 </script>
 
-<div class="space-y-4">
+<div class="fill-root space-y-4">
   {#if op.status === "idle" || op.status === "error"}
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Check all your bookmarks for broken links, redirects, and timeouts.
@@ -329,7 +329,7 @@
       </div>
     {/if}
 
-    <div class="max-h-[280px] overflow-y-auto space-y-1">
+    <div class="fill-list max-h-[280px] overflow-y-auto space-y-1">
       {#each visibleResults as item}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           <div class="flex items-start justify-between gap-2">
