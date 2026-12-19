@@ -26,6 +26,11 @@ jobs:
         env:
           POLAR_ORG_ID: ${{ vars.POLAR_ORG_ID }}
 
+      - name: Build and zip Edge extension
+        run: npx wxt zip --browser edge
+        env:
+          POLAR_ORG_ID: ${{ vars.POLAR_ORG_ID }}
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
