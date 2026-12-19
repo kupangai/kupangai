@@ -96,6 +96,10 @@
     editText = "";
   }
 
+  const PAGE_SIZE = 50;
+  let visibleCount = $state(PAGE_SIZE);
+  let visibleBookmarks = $derived(bookmarks.slice(0, visibleCount));
+
   let withNotes = $derived(bookmarks.filter((b) => b.note));
   let withoutNotes = $derived(bookmarks.filter((b) => !b.note));
   let isGenerating = $derived(genOp.status === "running");
@@ -176,7 +180,7 @@
     {/if}
 
     <div class="max-h-[340px] overflow-y-auto space-y-1">
-      {#each bookmarks as bookmark}
+      {#each visibleBookmarks as bookmark}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           {#if editingId === bookmark.id}
             <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate mb-1">{bookmark.title}</p>
@@ -224,6 +228,14 @@
       {/each}
       {#if bookmarks.length === 0}
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No bookmarks found.</p>
+      {/if}
+      {#if visibleCount < bookmarks.length}
+        <button
+          onclick={() => (visibleCount += PAGE_SIZE)}
+          class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+        >
+          Show more ({bookmarks.length - visibleCount} remaining)
+        </button>
       {/if}
     </div>
 

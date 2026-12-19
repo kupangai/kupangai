@@ -40,6 +40,10 @@
   }
 
   let selectedCount = $derived(items.filter((i) => i.selected).length);
+
+  const PAGE_SIZE = 50;
+  let visibleCount = $state(PAGE_SIZE);
+  let visibleItems = $derived(items.slice(0, visibleCount));
 </script>
 
 <div class="space-y-3">
@@ -56,7 +60,7 @@
   </div>
 
   <div class="max-h-[320px] overflow-y-auto space-y-1">
-    {#each items as item, i}
+    {#each visibleItems as item, i}
       <label
         class="flex items-start gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
       >
@@ -85,6 +89,14 @@
         </div>
       </label>
     {/each}
+    {#if visibleCount < items.length}
+      <button
+        onclick={() => (visibleCount += PAGE_SIZE)}
+        class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+      >
+        Show more ({items.length - visibleCount} remaining)
+      </button>
+    {/if}
   </div>
 
   <div class="flex gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">

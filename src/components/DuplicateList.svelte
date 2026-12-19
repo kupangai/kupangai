@@ -23,6 +23,12 @@
 
   let isDeleting = $derived(op.status === "deleting");
 
+  const PAGE_SIZE = 50;
+  let visibleGroupCount = $state(PAGE_SIZE);
+  let visibleGroups = $derived(op.groups.slice(0, visibleGroupCount));
+  let visibleFolderGroupCount = $state(PAGE_SIZE);
+  let visibleFolderGroups = $derived(op.folderGroups.slice(0, visibleFolderGroupCount));
+
   let summary = $derived({
     exact: op.groups.filter((g) => g.type === "exact").length,
     near: op.groups.filter((g) => g.type === "near").length,
@@ -231,7 +237,7 @@
     {/if}
 
     <div class="max-h-[300px] overflow-y-auto space-y-3">
-      {#each op.groups as group, gi}
+      {#each visibleGroups as group, gi}
         <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
           <div class="flex items-center justify-between mb-2">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {typeColors[group.type]}">
@@ -281,6 +287,14 @@
           No duplicate bookmarks found.
         </p>
       {/if}
+      {#if visibleGroupCount < op.groups.length}
+        <button
+          onclick={() => (visibleGroupCount += PAGE_SIZE)}
+          class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+        >
+          Show more groups ({op.groups.length - visibleGroupCount} remaining)
+        </button>
+      {/if}
     </div>
 
     {#if op.folderGroups.length > 0}
@@ -300,7 +314,7 @@
         </div>
 
         <div class="max-h-[200px] overflow-y-auto space-y-3">
-          {#each op.folderGroups as group, fi}
+          {#each visibleFolderGroups as group, fi}
             <div class="border border-purple-200 dark:border-purple-800 rounded-lg p-3">
               <div class="flex items-center justify-between mb-2">
                 <div>
@@ -342,6 +356,14 @@
               {/each}
             </div>
           {/each}
+          {#if visibleFolderGroupCount < op.folderGroups.length}
+            <button
+              onclick={() => (visibleFolderGroupCount += PAGE_SIZE)}
+              class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+            >
+              Show more folder groups ({op.folderGroups.length - visibleFolderGroupCount} remaining)
+            </button>
+          {/if}
         </div>
       </div>
     {/if}

@@ -38,6 +38,10 @@
       : op.results.filter((r) => r.status === filter),
   );
 
+  const PAGE_SIZE = 50;
+  let visibleCount = $state(PAGE_SIZE);
+  let visibleResults = $derived(filteredResults.slice(0, visibleCount));
+
   let archiveAvailableCount = $derived(
     op.results.filter((r) => r.waybackUrl).length,
   );
@@ -206,7 +210,7 @@
             class="px-2 py-1 text-xs rounded {filter === f.id
               ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
               : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}"
-            onclick={() => (filter = f.id)}
+            onclick={() => { filter = f.id; visibleCount = PAGE_SIZE; }}
           >
             {f.label}
           </button>
@@ -290,7 +294,7 @@
     {/if}
 
     <div class="max-h-[280px] overflow-y-auto space-y-1">
-      {#each filteredResults as item}
+      {#each visibleResults as item}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
@@ -349,6 +353,14 @@
         <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">
           No issues found!
         </p>
+      {/if}
+      {#if visibleCount < filteredResults.length}
+        <button
+          onclick={() => (visibleCount += PAGE_SIZE)}
+          class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+        >
+          Show more ({filteredResults.length - visibleCount} remaining)
+        </button>
       {/if}
     </div>
 

@@ -3,8 +3,11 @@
 
   let { onclose }: { onclose: () => void } = $props();
 
+  const PAGE_SIZE = 50;
   let query = $state("");
   let results = $state<{ id: string; title: string; url: string; parentId: string }[]>([]);
+  let visibleCount = $state(PAGE_SIZE);
+  let visibleResults = $derived(results.slice(0, visibleCount));
   let loading = $state(false);
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -23,6 +26,7 @@
     const res = await sendMessage({ type: "search-bookmarks", query: query.trim() });
     if (res.ok && "data" in res) {
       results = (res.data as { bookmarks: typeof results }).bookmarks;
+      visibleCount = PAGE_SIZE;
     }
     loading = false;
   }
@@ -70,7 +74,7 @@
       </div>
     {:else if results.length > 0}
       <div class="space-y-0.5">
-        {#each results as result}
+        {#each visibleResults as result}
           <a
             href={result.url}
             target="_blank"
@@ -81,6 +85,14 @@
             <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{result.url}</p>
           </a>
         {/each}
+        {#if visibleCount < results.length}
+          <button
+            onclick={() => (visibleCount += PAGE_SIZE)}
+            class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
+          >
+            Show more ({results.length - visibleCount} remaining)
+          </button>
+        {/if}
       </div>
     {:else if query.trim()}
       <p class="text-sm text-gray-400 dark:text-gray-500 text-center py-6">No bookmarks found</p>
