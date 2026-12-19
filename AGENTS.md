@@ -14,6 +14,10 @@ Context that cannot be inferred from the source code alone.
 - Categorization prompts (`src/lib/prompts/index.ts`) instruct the model to respond with **raw JSON only** — no markdown fences, no explanation. This is because we parse the response with a regex (`/\{[\s\S]*\}/`) to extract JSON. If you change the prompt format, update the parser in `src/lib/bookmarks/organizer.ts:parseAIResponse()` accordingly.
 - The single-bookmark prompt (used by auto-organize) expects **plain text** (just the folder path), not JSON.
 
+## Localization
+
+See `docs/adrs/0011-localization.md`. Never hardcode user-facing text: add a key to `src/lib/i18n/locales/en.ts` and `fr.ts` and use `t()`. To add a language, create a locale file typed against `en` and register it in the picker. Export column headers and raw third-party errors stay untranslated.
+
 ## Testing
 
 <!-- TODO: Describe your preferred testing approach (e.g., which features need integration tests vs. unit tests, whether to use wxt/testing/fake-browser, etc.) -->
