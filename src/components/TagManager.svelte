@@ -111,7 +111,7 @@
       >
         &larr; {t("tags.all")}
       </button>
-      <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">
+      <h3 class="text-base font-medium text-gray-900 dark:text-gray-100">
         {t("tags.tagLabel")} <span class="text-indigo-600 dark:text-indigo-400">{selectedTag}</span>
         <span class="text-gray-400 dark:text-gray-500 font-normal">
           ({bookmarksForTag.length})

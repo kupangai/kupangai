@@ -226,7 +226,7 @@
 
 <div class="app-root w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
   <header class="bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
-    <h1 class="text-lg font-semibold">Kupangai</h1>
+    <h1 class="text-xl font-semibold">Kupangai</h1>
     <div class="flex items-center gap-1">
       <button
         onclick={() => (searchOpen = !searchOpen)}
@@ -300,7 +300,7 @@
         { id: "tags" as Tab, label: t("tab.tags") },
       ] as tab}
         <button
-          class="flex-1 px-2 py-2 text-[11px] font-medium transition-colors {activeTab ===
+          class="flex-1 px-2 py-2 text-xs font-medium transition-colors {activeTab ===
           tab.id
             ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400'
             : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}"
@@ -317,7 +317,7 @@
     <main class="flex-1 min-h-0 p-4 overflow-y-auto">
       {#if activeTab === "dashboard"}
         <div class="space-y-4">
-          <h2 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+          <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
             {t("dashboard.overview")}
           </h2>
           <div class="grid grid-cols-2 gap-3">
@@ -568,7 +568,7 @@
               </div>
             </div>
           {:else if orgState === "preview"}
-            <h2 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+            <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
               {suggestions.length > 0 ? t("organize.suggestedMoves", { count: suggestions.length }) : t("organize.noChanges")}
             </h2>
             {#if suggestions.length > 0}

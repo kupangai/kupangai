@@ -330,7 +330,7 @@
     {#if op.folderGroups.length > 0}
       <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
         <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+          <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
             {t("duplicates.foldersHeading", { count: op.folderGroups.length })}
           </h3>
           {#if !isDeleting}
