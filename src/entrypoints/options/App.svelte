@@ -338,9 +338,61 @@
         </div>
       </section>
 
-      <footer class="text-center text-xs text-gray-400 dark:text-gray-600 py-6">
-        Kupangai v0.1.0
-      </footer>
+      <!-- About -->
+      <section class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+        <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800">
+            <svg class="w-4 h-4 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-semibold">About</h2>
+        </div>
+        <div class="p-6 space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-indigo-600">
+              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold">Kupangai</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">AI-powered bookmark organizer</p>
+            </div>
+          </div>
+
+          <div class="border-t border-gray-100 dark:border-gray-800"></div>
+
+          <dl class="text-xs space-y-2">
+            <div class="flex justify-between">
+              <dt class="text-gray-500 dark:text-gray-400">Version</dt>
+              <dd class="font-mono font-medium">{__GIT_TAG__ || "0.1.0"}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-gray-500 dark:text-gray-400">Build</dt>
+              <dd class="font-mono font-medium text-gray-600 dark:text-gray-300" title={__COMMIT_SHA__}>{__COMMIT_SHA_SHORT__ || "dev"}</dd>
+            </div>
+            {#if __GIT_TAG__}
+              <div class="flex justify-between">
+                <dt class="text-gray-500 dark:text-gray-400">Tag</dt>
+                <dd class="font-mono font-medium">{__GIT_TAG__}</dd>
+              </div>
+            {/if}
+          </dl>
+
+          <div class="border-t border-gray-100 dark:border-gray-800"></div>
+
+          <div class="flex flex-wrap gap-3 text-xs">
+            <a href="https://kupang.ai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Website</a>
+            <a href="https://github.com/kupangai/kupangai" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Source Code</a>
+            <a href="https://github.com/kupangai/kupangai/issues" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">Report a Bug</a>
+          </div>
+
+          <p class="text-[10px] text-gray-400 dark:text-gray-600">
+            Licensed under AGPL-3.0
+          </p>
+        </div>
+      </section>
     </div>
   </div>
 </div>

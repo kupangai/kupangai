@@ -1,5 +1,14 @@
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
+import { execSync } from "node:child_process";
+
+function git(cmd: string): string {
+  try {
+    return execSync(`git ${cmd}`, { encoding: "utf-8" }).trim();
+  } catch {
+    return "";
+  }
+}
 
 export default defineConfig({
   srcDir: "src",
@@ -8,6 +17,9 @@ export default defineConfig({
     plugins: [tailwindcss()],
     define: {
       __POLAR_ORG_ID__: JSON.stringify(process.env.POLAR_ORG_ID ?? ""),
+      __COMMIT_SHA__: JSON.stringify(git("rev-parse HEAD")),
+      __COMMIT_SHA_SHORT__: JSON.stringify(git("rev-parse --short HEAD")),
+      __GIT_TAG__: JSON.stringify(git("describe --tags --exact-match HEAD") || ""),
     },
   }),
   manifest: {
