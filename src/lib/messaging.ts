@@ -30,10 +30,10 @@ export type MessageRequest =
   | { type: "run-health-check" }
   | { type: "get-health-status" }
   | { type: "reset-health" }
-  | { type: "run-generate-notes" }
+  | { type: "run-generate-notes"; regenerate?: boolean }
   | { type: "get-notes-status" }
   | { type: "reset-notes" }
-  | { type: "run-generate-tags" }
+  | { type: "run-generate-tags"; regenerate?: boolean }
   | { type: "get-tags-status" }
   | { type: "reset-tags" }
   | { type: "run-duplicates-scan" }

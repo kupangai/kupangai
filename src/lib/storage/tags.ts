@@ -56,6 +56,14 @@ export const tagStorage = {
       .map(([id]) => id);
   },
 
+  async replaceBatch(batch: Record<string, string[]>): Promise<void> {
+    const all = await this.getAll();
+    for (const [id, tags] of Object.entries(batch)) {
+      if (tags.length > 0) all[id] = [...new Set(tags)];
+    }
+    await storage.setItem("local:bookmarkTags", all);
+  },
+
   async setBatch(batch: Record<string, string[]>): Promise<void> {
     const all = await this.getAll();
     for (const [id, tags] of Object.entries(batch)) {

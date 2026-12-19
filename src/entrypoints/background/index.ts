@@ -701,7 +701,7 @@ async function runBulkReplaceWithArchiveInBackground() {
   }
 }
 
-async function runGenerateNotesInBackground() {
+async function runGenerateNotesInBackground(regenerate = false) {
   abortFlags.delete("notes");
   await notesOp.set({
     status: "running",
@@ -723,7 +723,7 @@ async function runGenerateNotesInBackground() {
     const allBookmarks = flattenBookmarks(tree);
     const existingNotes = await notesStorage.getAll();
     const bookmarkData = allBookmarks
-      .filter((b) => b.url && !existingNotes[b.id])
+      .filter((b) => b.url && (regenerate || !existingNotes[b.id]))
       .map((b) => ({ id: b.id, title: b.title, url: b.url }));
 
     if (bookmarkData.length === 0) {
@@ -785,7 +785,7 @@ async function runGenerateNotesInBackground() {
   }
 }
 
-async function runGenerateTagsInBackground() {
+async function runGenerateTagsInBackground(regenerate = false) {
   abortFlags.delete("tags");
   await tagsOp.set({
     status: "running",
@@ -807,7 +807,7 @@ async function runGenerateTagsInBackground() {
     const allBookmarks = flattenBookmarks(tree);
     const existingTagMap = await tagStorage.getAll();
     const bookmarkData = allBookmarks
-      .filter((b) => b.url && (!existingTagMap[b.id] || existingTagMap[b.id]!.length === 0))
+      .filter((b) => b.url && (regenerate || !existingTagMap[b.id] || existingTagMap[b.id]!.length === 0))
       .map((b) => ({ id: b.id, title: b.title, url: b.url }));
 
     if (bookmarkData.length === 0) {
@@ -815,7 +815,7 @@ async function runGenerateTagsInBackground() {
       return;
     }
 
-    const existingTags = await tagStorage.getAllTags();
+    const existingTags = regenerate ? [] : await tagStorage.getAllTags();
     const provider = createProvider(config);
     const aiLang = await aiLanguageOptions();
     const batches = batchBookmarks(bookmarkData, 30);
@@ -866,7 +866,11 @@ async function runGenerateTagsInBackground() {
       }
     }
 
-    await tagStorage.setBatch(allTags);
+    if (regenerate) {
+      await tagStorage.replaceBatch(allTags);
+    } else {
+      await tagStorage.setBatch(allTags);
+    }
     await tagsOp.set({
       status: "done",
       progress: null,
@@ -1824,7 +1828,7 @@ async function handleMessage(
     }
 
     case "run-generate-notes": {
-      runGenerateNotesInBackground();
+      runGenerateNotesInBackground(message.regenerate === true);
       return { ok: true, data: { started: true } };
     }
 
@@ -1839,7 +1843,7 @@ async function handleMessage(
     }
 
     case "run-generate-tags": {
-      runGenerateTagsInBackground();
+      runGenerateTagsInBackground(message.regenerate === true);
       return { ok: true, data: { started: true } };
     }
 

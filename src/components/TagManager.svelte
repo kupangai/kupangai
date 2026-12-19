@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tagStorage } from "~/lib/storage/tags";
   import { sendMessage } from "~/lib/messaging";
+  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import { tagsOp, type TagsOperation } from "~/lib/storage/operation";
 
@@ -67,8 +68,15 @@
     allTags = await tagStorage.getAllTags();
   }
 
+  let confirmRegenerate = $state(false);
+
   async function generateTags() {
     await sendMessage({ type: "run-generate-tags" });
+  }
+
+  async function regenerateTags() {
+    confirmRegenerate = false;
+    await sendMessage({ type: "run-generate-tags", regenerate: true });
   }
 
   async function abortGenerate() {
@@ -146,14 +154,34 @@
         {t("tags.intro")}
       </p>
       {#if !isGenerating}
-        <button
-          onclick={generateTags}
-          class="shrink-0 px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
-        >
-          {t("tags.generate")}
-        </button>
+        <div class="flex shrink-0 gap-1">
+          <button
+            onclick={() => (confirmRegenerate = true)}
+            disabled={allTags.length === 0 || confirmRegenerate}
+            title={t("tags.regenerateTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+          >
+            {t("tags.regenerate")}
+          </button>
+          <button
+            onclick={generateTags}
+            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
+          >
+            {t("tags.generate")}
+          </button>
+        </div>
       {/if}
     </div>
+
+    {#if confirmRegenerate && !isGenerating}
+      <ConfirmBar
+        message={t("tags.confirm.regenerate")}
+        confirmLabel={t("tags.regenerateLabel")}
+        destructive={false}
+        onconfirm={regenerateTags}
+        oncancel={() => (confirmRegenerate = false)}
+      />
+    {/if}
 
     {#if genOp.error}
       <div class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded space-y-1">

@@ -1,6 +1,7 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
   import { sendMessage } from "~/lib/messaging";
+  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import { notesOp, type NotesOperation } from "~/lib/storage/operation";
 
@@ -67,8 +68,15 @@
     viewState = "done";
   }
 
+  let confirmRegenerate = $state(false);
+
   async function generateNotes() {
     await sendMessage({ type: "run-generate-notes" });
+  }
+
+  async function regenerateNotes() {
+    confirmRegenerate = false;
+    await sendMessage({ type: "run-generate-notes", regenerate: true });
   }
 
   async function abortGenerate() {
@@ -130,15 +138,35 @@
         {t("notes.counts", { with: withNotes.length, without: withoutNotes.length })}
       </p>
       {#if !isGenerating}
-        <button
-          onclick={generateNotes}
-          disabled={withoutNotes.length === 0}
-          class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {t("notes.generate", { count: withoutNotes.length })}
-        </button>
+        <div class="flex gap-1">
+          <button
+            onclick={() => (confirmRegenerate = true)}
+            disabled={bookmarks.length === 0 || confirmRegenerate}
+            title={t("notes.regenerateTitle")}
+            class="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+          >
+            {t("notes.regenerate")}
+          </button>
+          <button
+            onclick={generateNotes}
+            disabled={withoutNotes.length === 0}
+            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {t("notes.generate", { count: withoutNotes.length })}
+          </button>
+        </div>
       {/if}
     </div>
+
+    {#if confirmRegenerate && !isGenerating}
+      <ConfirmBar
+        message={t("notes.confirm.regenerate", { count: bookmarks.length })}
+        confirmLabel={t("notes.regenerateLabel")}
+        destructive={false}
+        onconfirm={regenerateNotes}
+        oncancel={() => (confirmRegenerate = false)}
+      />
+    {/if}
 
     {#if genOp.error}
       <div class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded space-y-1">
