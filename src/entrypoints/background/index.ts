@@ -1017,14 +1017,6 @@ async function runCleanFoldersInBackground() {
       if (isAborted("clean-folders")) break;
       const folder = empties[i]!;
       try {
-        await historyStorage.push({
-          type: "delete-folder",
-          description: `Removed empty folder "${folder.title}"`,
-          bookmarkId: folder.id,
-          title: folder.title ?? "",
-          originalParentId: folder.parentId ?? "1",
-          originalIndex: folder.index,
-        });
         await browser.bookmarks.removeTree(folder.id);
         removed++;
       } catch {}
@@ -1189,13 +1181,6 @@ async function runMergeFoldersInBackground() {
         if (isAborted("merge-folders")) break;
 
         await browser.bookmarks.removeTree(duplicateId);
-        await historyStorage.push({
-          type: "delete-folder",
-          description: `Merged duplicate folder "${duplicateTitle}" into existing`,
-          bookmarkId: duplicateId,
-          title: duplicateTitle,
-          originalParentId: parentId,
-        });
         merged++;
       } catch {}
 
@@ -1459,13 +1444,6 @@ async function handleMessage(
           }
           const [dup] = await browser.bookmarks.get(dupId).catch(() => [null]);
           if (dup) {
-            await historyStorage.push({
-              type: "delete-folder",
-              description: `Merged duplicate folder "${dup.title}" into existing`,
-              bookmarkId: dupId,
-              title: dup.title ?? "",
-              originalParentId: dup.parentId ?? "1",
-            });
             await browser.bookmarks.removeTree(dupId);
           }
         }

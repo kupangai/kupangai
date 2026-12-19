@@ -88,6 +88,15 @@
   // Undo state
   let undoLoading = $state(false);
   let undoMessage = $state("");
+  let lastAction = $state<{ description: string; timestamp: number } | null>(null);
+
+  async function loadLastAction() {
+    const res = await sendMessage({ type: "get-history" });
+    if (res.ok && "data" in res) {
+      const entries = (res.data as { entries: { description: string; timestamp: number }[] }).entries;
+      lastAction = entries.length > 0 ? entries[0]! : null;
+    }
+  }
 
   // Organize state — driven by persistent storage, survives popup close/reopen
   let orgOp = $state<OrganizeOperation>({
@@ -163,6 +172,7 @@
     }
     undoLoading = false;
     loadDashboard();
+    loadLastAction();
     setTimeout(() => (undoMessage = ""), 3000);
   }
 
@@ -190,6 +200,7 @@
   loadLicenseStatus();
   loadOrganizeStatus();
   loadAllStatuses();
+  loadLastAction();
 </script>
 
 <div class="w-[420px] min-h-[520px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
@@ -304,13 +315,21 @@
           </div>
 
           <div class="flex gap-2">
-            <button
-              onclick={undoLast}
-              disabled={undoLoading}
-              class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
-            >
-              {undoLoading ? "Undoing..." : "Undo Last Action"}
-            </button>
+            {#if lastAction}
+              <button
+                onclick={undoLast}
+                disabled={undoLoading}
+                class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 text-left"
+                title={lastAction.description}
+              >
+                {#if undoLoading}
+                  Undoing...
+                {:else}
+                  <span class="block">Undo</span>
+                  <span class="block text-[10px] text-gray-400 dark:text-gray-500 truncate">{lastAction.description}</span>
+                {/if}
+              </button>
+            {/if}
             {#if cleanOp.status === "idle"}
               <button
                 onclick={cleanEmptyFolders}
