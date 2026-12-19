@@ -87,8 +87,9 @@ export function findFolderByPath(
   folders: FolderNode[],
   path: string,
 ): FolderNode | undefined {
+  const lower = path.toLowerCase();
   for (const folder of folders) {
-    if (folder.path === path) return folder;
+    if (folder.path.toLowerCase() === lower) return folder;
     const found = findFolderByPath(folder.children, path);
     if (found) return found;
   }

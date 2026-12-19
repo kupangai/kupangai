@@ -23,12 +23,13 @@ export function parseAIResponse(
   const mapping: Record<string, string> = JSON.parse(jsonMatch[0]);
   const bookmarkMap = new Map(bookmarks.map((b) => [b.id, b]));
 
+  const lowerPaths = new Set(existingFolderPaths.map((p) => p.toLowerCase()));
   return Object.entries(mapping)
     .filter(([id]) => bookmarkMap.has(id))
     .map(([id, folder]) => ({
       bookmark: bookmarkMap.get(id)!,
       targetFolder: folder,
-      isNewFolder: !existingFolderPaths.includes(folder),
+      isNewFolder: !lowerPaths.has(folder.toLowerCase()),
     }));
 }
 
@@ -42,6 +43,7 @@ export async function ensureFolderExists(
   const parts = folderPath.split("/");
   let parentId = "1"; // Default to "Bookmarks Bar" (id "1" in Chrome)
   let currentPath = "";
+  let parentChildren = existingFolders;
 
   for (const part of parts) {
     currentPath = currentPath ? `${currentPath}/${part}` : part;
@@ -49,12 +51,21 @@ export async function ensureFolderExists(
 
     if (existingFolder) {
       parentId = existingFolder.id;
+      parentChildren = existingFolder.children;
     } else {
       const created = await browser.bookmarks.create({
         parentId,
         title: part,
       });
+      const newNode: FolderNode = {
+        id: created.id,
+        title: part,
+        path: currentPath,
+        children: [],
+      };
+      parentChildren.push(newNode);
       parentId = created.id;
+      parentChildren = newNode.children;
     }
   }
 
