@@ -4,7 +4,7 @@ import { execSync } from "node:child_process";
 
 function git(cmd: string): string {
   try {
-    return execSync(`git ${cmd}`, { encoding: "utf-8" }).trim();
+    return execSync(`git ${cmd}`, { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }).trim();
   } catch {
     return "";
   }
