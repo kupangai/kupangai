@@ -203,7 +203,7 @@
   loadLastAction();
 </script>
 
-<div class="w-[420px] min-h-[520px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
+<div class="w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
   <header class="bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
     <h1 class="text-lg font-semibold">Kupangai</h1>
     <div class="flex items-center gap-1">

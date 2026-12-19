@@ -71,6 +71,12 @@ export default defineBackground(() => {
   setupPeriodicHealthCheck();
   setupAutoOrganizeRetryAlarm();
   revalidateIfNeeded(__POLAR_ORG_ID__);
+
+  const g = globalThis as Record<string, unknown>;
+  const c = g.chrome as { sidePanel?: { setPanelBehavior(opts: { openPanelOnActionClick: boolean }): void } } | undefined;
+  if (c?.sidePanel) {
+    c.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  }
 });
 
 async function autoOrganizeBookmark(
