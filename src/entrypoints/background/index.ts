@@ -415,6 +415,7 @@ async function runHealthCheckInBackground() {
   await healthOp.set({
     status: "running",
     progress: null,
+    deleteProgress: null,
     results: [],
     error: null,
     startedAt: Date.now(),
@@ -439,6 +440,7 @@ async function runHealthCheckInBackground() {
           await healthOp.set({
             status: "running",
             progress: { current: checked, total },
+            deleteProgress: null,
             results: partialResults,
             error: null,
             startedAt: null,
@@ -468,6 +470,7 @@ async function runHealthCheckInBackground() {
     await healthOp.set({
       status: "done",
       progress: { current: results.length, total: results.length },
+      deleteProgress: null,
       results: serialized,
       error: null,
       startedAt: null,
@@ -477,8 +480,73 @@ async function runHealthCheckInBackground() {
       await healthOp.set({
         status: "error",
         progress: null,
+        deleteProgress: null,
         results: [],
         error: e instanceof Error ? e.message : "Health check failed",
+        startedAt: null,
+      });
+    }
+  }
+}
+
+async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
+  abortFlags.delete("health-delete");
+  const current = await healthOp.get();
+  const toDelete = current.results.filter((r) => statuses.includes(r.status));
+  if (toDelete.length === 0) return;
+
+  await healthOp.set({
+    ...current,
+    status: "deleting",
+    deleteProgress: { current: 0, total: toDelete.length },
+  });
+
+  const deletedIds = new Set<string>();
+  const CHUNK = 50;
+
+  try {
+    for (let i = 0; i < toDelete.length; i += CHUNK) {
+      if (isAborted("health-delete")) break;
+      const chunk = toDelete.slice(i, i + CHUNK);
+      for (const item of chunk) {
+        try { await browser.bookmarks.remove(item.bookmarkId); } catch {}
+        deletedIds.add(item.bookmarkId);
+      }
+
+      if (isAborted("health-delete")) break;
+      const remaining = current.results.filter((r) => !deletedIds.has(r.bookmarkId));
+      await healthOp.set({
+        status: "deleting",
+        progress: current.progress,
+        deleteProgress: { current: deletedIds.size, total: toDelete.length },
+        results: remaining,
+        error: null,
+        startedAt: null,
+      });
+    }
+
+    if (!isAborted("health-delete")) {
+      const remaining = current.results.filter((r) => !deletedIds.has(r.bookmarkId));
+      const broken = remaining.filter((r) => r.status === "broken" || r.status === "error");
+      await updateBadge(broken.length);
+      await healthOp.set({
+        status: "done",
+        progress: current.progress,
+        deleteProgress: null,
+        results: remaining,
+        error: null,
+        startedAt: null,
+      });
+    }
+  } catch (e) {
+    if (!isAborted("health-delete")) {
+      const remaining = current.results.filter((r) => !deletedIds.has(r.bookmarkId));
+      await healthOp.set({
+        status: "error",
+        progress: current.progress,
+        deleteProgress: null,
+        results: remaining,
+        error: e instanceof Error ? e.message : "Bulk deletion failed",
         startedAt: null,
       });
     }
@@ -1595,6 +1663,11 @@ async function handleMessage(
       return { ok: true, message: "Operation reset" };
     }
 
+    case "delete-all-unhealthy": {
+      runBulkDeleteUnhealthyInBackground(message.statuses);
+      return { ok: true, data: { started: true } };
+    }
+
     case "run-generate-notes": {
       runGenerateNotesInBackground();
       return { ok: true, data: { started: true } };
@@ -1652,6 +1725,7 @@ async function handleMessage(
         case "organize": await organizeOp.reset(); break;
         case "apply": await organizeOp.reset(); break;
         case "health": await healthOp.reset(); break;
+        case "health-delete": break;
         case "notes": await notesOp.reset(); break;
         case "tags": await tagsOp.reset(); break;
         case "duplicates": await duplicatesOp.reset(); break;

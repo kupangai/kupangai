@@ -70,6 +70,7 @@
     if (orgOp.status === "analyzing") ops.push({ label: "Organizing", tab: "organize" });
     if (orgOp.status === "applying") ops.push({ label: "Moving bookmarks", tab: "organize" });
     if (healthStatus === "running") ops.push({ label: "Health check", tab: "health" });
+    if (healthStatus === "deleting") ops.push({ label: "Deleting unhealthy bookmarks", tab: "health" });
     if (notesStatus === "running") ops.push({ label: "Generating notes", tab: "notes" });
     if (tagsStatus === "running") ops.push({ label: "Generating tags", tab: "tags" });
     if (duplicatesStatus === "running") ops.push({ label: "Scanning duplicates", tab: "duplicates" });

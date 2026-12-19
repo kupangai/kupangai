@@ -6,6 +6,7 @@
   let op = $state<HealthOperation>({
     status: "idle",
     progress: null,
+    deleteProgress: null,
     results: [],
     error: null,
     startedAt: null,
@@ -67,6 +68,31 @@
         (res.data as { waybackUrl: string | null }).waybackUrl;
     }
     waybackLoading[bookmarkId] = false;
+  }
+
+  let isDeleting = $derived(op.status === "deleting");
+
+  let deletableCount = $derived(
+    op.results.filter((r) => r.status === "broken" || r.status === "error" || r.status === "timeout").length,
+  );
+
+  async function deleteAllUnhealthy() {
+    if (deletableCount === 0) return;
+    if (!confirm(`Delete ${deletableCount} broken/error/timeout bookmarks? This cannot be undone.`)) return;
+    await sendMessage({ type: "delete-all-unhealthy", statuses: ["broken", "error", "timeout"] });
+  }
+
+  async function deleteFiltered() {
+    const ids = filteredResults.map((r) => r.bookmarkId);
+    if (ids.length === 0) return;
+    const label = filter === "all" ? "broken/error/timeout" : filter;
+    if (!confirm(`Delete ${filteredResults.length} ${label} bookmarks? This cannot be undone.`)) return;
+    const statuses = filter === "all" ? ["broken", "error", "timeout"] : [filter];
+    await sendMessage({ type: "delete-all-unhealthy", statuses });
+  }
+
+  async function abortBulkDelete() {
+    await sendMessage({ type: "abort-operation", operation: "health-delete" });
   }
 
   async function exportReport(format: "json" | "csv") {
@@ -192,6 +218,33 @@
       </div>
     </div>
 
+    {#if isDeleting && op.deleteProgress}
+      <div class="space-y-2">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Deleting bookmarks... {op.deleteProgress.current}/{op.deleteProgress.total}
+        </p>
+        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+          <div
+            class="bg-red-500 h-1.5 rounded-full transition-all duration-300"
+            style="width: {op.deleteProgress.total > 0 ? (op.deleteProgress.current / op.deleteProgress.total) * 100 : 0}%"
+          ></div>
+        </div>
+        <button
+          onclick={abortBulkDelete}
+          class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+        >
+          Stop
+        </button>
+      </div>
+    {:else if deletableCount > 0}
+      <button
+        onclick={filter === "all" ? deleteAllUnhealthy : deleteFiltered}
+        class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+      >
+        Delete All {filter === "all" ? "Broken/Error/Timeout" : filteredResults.length + " " + filter} Bookmarks
+      </button>
+    {/if}
+
     <div class="max-h-[280px] overflow-y-auto space-y-1">
       {#each filteredResults as item}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -208,25 +261,27 @@
                 {item.httpStatus ? ` (${item.httpStatus})` : ""}
               </span>
             </div>
-            <div class="flex gap-1 shrink-0">
-              {#if item.status === "broken" || item.status === "error"}
+            {#if !isDeleting}
+              <div class="flex gap-1 shrink-0">
+                {#if item.status === "broken" || item.status === "error"}
+                  <button
+                    onclick={() => findWayback(item.bookmarkUrl, item.bookmarkId)}
+                    disabled={waybackLoading[item.bookmarkId]}
+                    class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+                    title="Find archived version"
+                  >
+                    {waybackLoading[item.bookmarkId] ? "..." : "Archive"}
+                  </button>
+                {/if}
                 <button
-                  onclick={() => findWayback(item.bookmarkUrl, item.bookmarkId)}
-                  disabled={waybackLoading[item.bookmarkId]}
-                  class="px-2 py-1 text-[10px] rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
-                  title="Find archived version"
+                  onclick={() => deleteBookmark(item.bookmarkId)}
+                  class="px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
+                  title="Delete bookmark"
                 >
-                  {waybackLoading[item.bookmarkId] ? "..." : "Archive"}
+                  Delete
                 </button>
-              {/if}
-              <button
-                onclick={() => deleteBookmark(item.bookmarkId)}
-                class="px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-                title="Delete bookmark"
-              >
-                Delete
-              </button>
-            </div>
+              </div>
+            {/if}
           </div>
           {#if waybackUrls[item.bookmarkId] !== undefined}
             <div class="mt-1 text-xs">
@@ -255,7 +310,8 @@
 
     <button
       onclick={reset}
-      class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+      disabled={isDeleting}
+      class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
     >
       Back
     </button>

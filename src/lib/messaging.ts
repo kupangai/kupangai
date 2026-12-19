@@ -44,6 +44,7 @@ export type MessageRequest =
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }
   | { type: "run-apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }
+  | { type: "delete-all-unhealthy"; statuses: string[] }
   | { type: "merge-folder-group"; keepId: string; duplicateIds: string[] }
   | { type: "run-merge-folders" }
   | { type: "get-merge-folders-status" }
@@ -51,7 +52,7 @@ export type MessageRequest =
   | { type: "get-auto-organize-retry-queue" }
   | { type: "clear-auto-organize-retry-queue" }
   | { type: "retry-auto-organize-now" }
-  | { type: "abort-operation"; operation: "organize" | "apply" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" | "merge-folders" };
+  | { type: "abort-operation"; operation: "organize" | "apply" | "health" | "health-delete" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" | "merge-folders" };
 
 export type MessageResponse =
   | { ok: boolean; message: string }

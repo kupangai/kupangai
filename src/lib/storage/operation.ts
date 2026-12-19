@@ -76,8 +76,9 @@ export interface HealthItem {
 }
 
 export interface HealthOperation {
-  status: OperationStatus;
+  status: OperationStatus | "deleting";
   progress: SimpleProgress | null;
+  deleteProgress: SimpleProgress | null;
   results: HealthItem[];
   error: string | null;
   startedAt: number | null;
@@ -87,6 +88,7 @@ const HEALTH_KEY = "local:health-operation";
 const HEALTH_IDLE: HealthOperation = {
   status: "idle",
   progress: null,
+  deleteProgress: null,
   results: [],
   error: null,
   startedAt: null,
