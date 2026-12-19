@@ -98,7 +98,10 @@ export function findFolderByPath(
 
 export function getUncategorizedBookmarks(
   bookmarks: FlatBookmark[],
-  rootFolderNames = ["Bookmarks Bar", "Bookmarks bar", "Bookmarks Toolbar", "Other Bookmarks", "Other bookmarks"],
+  tree: Browser.bookmarks.BookmarkTreeNode[],
 ): FlatBookmark[] {
-  return bookmarks.filter((b) => rootFolderNames.includes(b.parentPath));
+  const rootFolderIds = new Set(
+    tree.flatMap((root) => (root.children ?? []).filter((c) => !c.url).map((c) => c.id)),
+  );
+  return bookmarks.filter((b) => rootFolderIds.has(b.parentId));
 }

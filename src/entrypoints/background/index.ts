@@ -263,7 +263,7 @@ async function runOrganizeInBackground(mode: "all" | "uncategorized") {
 
     const bookmarks =
       mode === "uncategorized"
-        ? getUncategorizedBookmarks(allBookmarks)
+        ? getUncategorizedBookmarks(allBookmarks, tree)
         : allBookmarks;
 
     if (bookmarks.length === 0) {

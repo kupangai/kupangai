@@ -513,12 +513,14 @@
             <div class="space-y-2">
               <button
                 onclick={() => organize("uncategorized")}
+                title="Only moves bookmarks sitting loose in a top-level folder (e.g. Bookmarks Bar, Other Bookmarks). Bookmarks already in your own folders are left alone. You review every move before it is applied."
                 class="w-full px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
               >
                 Organize Uncategorized
               </button>
               <button
                 onclick={() => isPro ? organize("all") : browser.runtime.openOptionsPage()}
+                title="Reconsiders every bookmark, including ones already in your own folders, and may propose moving them. You review every move before it is applied. Requires Pro."
                 class="w-full px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 {!isPro ? 'opacity-75' : ''}"
               >
                 Re-organize All Bookmarks
