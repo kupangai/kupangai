@@ -34,6 +34,7 @@ import {
   tagsOp,
   duplicatesOp,
   cleanFoldersOp,
+  autoOrganizeRetryQueue,
   type OrganizeOperation,
   type OrganizeSuggestion,
   type HealthItem,
@@ -41,6 +42,7 @@ import {
 import type { MessageRequest } from "~/lib/messaging";
 
 const HEALTH_CHECK_ALARM = "periodic-health-check";
+const AUTO_ORGANIZE_RETRY_ALARM = "auto-organize-retry";
 const ROOT_FOLDER_IDS = new Set(["0", "1", "2", "3", "toolbar_____", "menu________", "unfiled_____", "mobile______"]);
 const PREMIUM_REQUIRED = { ok: false, error: "This feature requires a Kupangai Pro license. Go to Settings to activate." } as const;
 
@@ -59,10 +61,13 @@ export default defineBackground(() => {
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === HEALTH_CHECK_ALARM) {
       runPeriodicHealthCheck();
+    } else if (alarm.name === AUTO_ORGANIZE_RETRY_ALARM) {
+      drainAutoOrganizeRetryQueue();
     }
   });
 
   setupPeriodicHealthCheck();
+  setupAutoOrganizeRetryAlarm();
   revalidateIfNeeded(__POLAR_ORG_ID__);
 });
 
@@ -80,34 +85,95 @@ async function autoOrganizeBookmark(
   if (!config) return;
 
   try {
-    const tree = await getFullTree();
-    const folders = extractFolders(tree);
-    const folderPaths = getFolderPaths(folders);
-    const provider = createProvider(config);
-
-    const prompt = buildSingleBookmarkPrompt(
-      folderPaths,
-      bookmark.title ?? "",
-      bookmark.url,
-    );
-    const suggestedFolder = (await provider.chat(prompt)).trim();
-    if (!suggestedFolder) return;
-
-    const originalParentId = bookmark.parentId ?? "1";
-    const folderId = await ensureFolderExists(suggestedFolder, folders);
-    await browser.bookmarks.move(bookmark.id, { parentId: folderId });
-
-    await historyStorage.push({
-      type: "move",
-      description: `Auto-organized "${bookmark.title}" → ${suggestedFolder}`,
+    await autoOrganizeSingle(bookmark.id, bookmark.title ?? "", bookmark.url, config);
+    drainAutoOrganizeRetryQueue();
+  } catch (e) {
+    console.error("Auto-organize failed:", e);
+    await autoOrganizeRetryQueue.push({
       bookmarkId: bookmark.id,
       title: bookmark.title ?? "",
       url: bookmark.url,
-      originalParentId,
     });
-  } catch (e) {
-    console.error("Auto-organize failed:", e);
+    await setupAutoOrganizeRetryAlarm();
   }
+}
+
+async function autoOrganizeSingle(
+  bookmarkId: string,
+  title: string,
+  url: string,
+  config: Awaited<ReturnType<typeof settingsStorage.get>>,
+) {
+  if (!config) throw new Error("No AI provider configured");
+
+  const tree = await getFullTree();
+  const folders = extractFolders(tree);
+  const folderPaths = getFolderPaths(folders);
+  const provider = createProvider(config);
+
+  const prompt = buildSingleBookmarkPrompt(folderPaths, title, url);
+  const suggestedFolder = (await provider.chat(prompt)).trim();
+  if (!suggestedFolder) return;
+
+  const [node] = await browser.bookmarks.get(bookmarkId);
+  const originalParentId = node?.parentId ?? "1";
+  const folderId = await ensureFolderExists(suggestedFolder, folders);
+  await browser.bookmarks.move(bookmarkId, { parentId: folderId });
+
+  await historyStorage.push({
+    type: "move",
+    description: `Auto-organized "${title}" → ${suggestedFolder}`,
+    bookmarkId,
+    title,
+    url,
+    originalParentId,
+  });
+}
+
+async function setupAutoOrganizeRetryAlarm() {
+  const queue = await autoOrganizeRetryQueue.getRetryable();
+  if (queue.length > 0) {
+    browser.alarms.create(AUTO_ORGANIZE_RETRY_ALARM, { periodInMinutes: 15 });
+  } else {
+    browser.alarms.clear(AUTO_ORGANIZE_RETRY_ALARM);
+  }
+}
+
+async function drainAutoOrganizeRetryQueue() {
+  const orgSettings = await organizationSettingsStorage.get();
+  if (!orgSettings.autoOrganize) return;
+  if (!(await isPremiumActive())) return;
+
+  const config = await settingsStorage.get();
+  if (!config) return;
+
+  const items = await autoOrganizeRetryQueue.getRetryable();
+  if (items.length === 0) {
+    browser.alarms.clear(AUTO_ORGANIZE_RETRY_ALARM);
+    return;
+  }
+
+  for (const item of items) {
+    try {
+      const [node] = await browser.bookmarks.get(item.bookmarkId).catch(() => [null]);
+      if (!node) {
+        await autoOrganizeRetryQueue.remove(item.bookmarkId);
+        continue;
+      }
+      await autoOrganizeSingle(item.bookmarkId, item.title, item.url, config);
+      await autoOrganizeRetryQueue.remove(item.bookmarkId);
+    } catch {
+      await autoOrganizeRetryQueue.push({
+        bookmarkId: item.bookmarkId,
+        title: item.title,
+        url: item.url,
+      });
+      break;
+    }
+  }
+
+  await autoOrganizeRetryQueue.prune();
+  await setupAutoOrganizeRetryAlarm();
 }
 
 async function setupPeriodicHealthCheck() {
@@ -963,6 +1029,22 @@ async function handleMessage(
       abortFlags.add("clean-folders");
       await cleanFoldersOp.reset();
       return { ok: true, message: "Operation reset" };
+    }
+
+    case "get-auto-organize-retry-queue": {
+      const queue = await autoOrganizeRetryQueue.getRetryable();
+      return { ok: true, data: { count: queue.length, items: queue } };
+    }
+
+    case "clear-auto-organize-retry-queue": {
+      await autoOrganizeRetryQueue.clear();
+      browser.alarms.clear(AUTO_ORGANIZE_RETRY_ALARM);
+      return { ok: true, message: "Retry queue cleared" };
+    }
+
+    case "retry-auto-organize-now": {
+      drainAutoOrganizeRetryQueue();
+      return { ok: true, message: "Retry started" };
     }
 
     case "search-bookmarks": {

@@ -7,7 +7,7 @@
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { sendMessage } from "~/lib/messaging";
   import {
-    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp,
+    organizeOp, healthOp, notesOp, tagsOp, duplicatesOp, cleanFoldersOp, autoOrganizeRetryQueue,
     type OrganizeOperation, type HealthOperation, type NotesOperation, type TagsOperation, type DuplicatesOperation, type CleanFoldersOperation,
   } from "~/lib/storage/operation";
 
@@ -34,26 +34,30 @@
   let tagsStatus = $state<TagsOperation["status"]>("idle");
   let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
   let cleanOp = $state<CleanFoldersOperation>({ status: "idle", progress: null, removedCount: 0, error: null });
+  let retryQueueCount = $state(0);
 
   const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
   const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
   const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
   const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; });
   const unwatchClean = cleanFoldersOp.watch((op) => { cleanOp = op; });
+  const unwatchRetry = autoOrganizeRetryQueue.watch((q) => { retryQueueCount = q.length; });
 
   async function loadAllStatuses() {
-    const [h, n, t, d, cf] = await Promise.all([
+    const [h, n, t, d, cf, rq] = await Promise.all([
       sendMessage({ type: "get-health-status" }),
       sendMessage({ type: "get-notes-status" }),
       sendMessage({ type: "get-tags-status" }),
       sendMessage({ type: "get-duplicates-status" }),
       sendMessage({ type: "get-clean-folders-status" }),
+      sendMessage({ type: "get-auto-organize-retry-queue" }),
     ]);
     if (h.ok && "data" in h) healthStatus = (h.data as HealthOperation).status;
     if (n.ok && "data" in n) notesStatus = (n.data as NotesOperation).status;
     if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
     if (d.ok && "data" in d) duplicatesStatus = (d.data as DuplicatesOperation).status;
     if (cf.ok && "data" in cf) cleanOp = cf.data as CleanFoldersOperation;
+    if (rq.ok && "data" in rq) retryQueueCount = (rq.data as { count: number }).count;
   }
 
   interface RunningOp { label: string; tab: Tab }
@@ -353,6 +357,26 @@
                 onclick={resetCleanFolders}
                 class="text-[10px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0 ml-2"
               >Dismiss</button>
+            </div>
+          {/if}
+
+          {#if retryQueueCount > 0}
+            <div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 p-3 rounded-md">
+              <div class="flex items-center justify-between">
+                <p class="text-xs text-amber-700 dark:text-amber-300">
+                  {retryQueueCount} bookmark{retryQueueCount > 1 ? "s" : ""} pending auto-organize
+                </p>
+                <div class="flex gap-2 shrink-0 ml-2">
+                  <button
+                    onclick={() => sendMessage({ type: "retry-auto-organize-now" })}
+                    class="text-[10px] font-medium text-amber-600 dark:text-amber-400 hover:underline"
+                  >Retry now</button>
+                  <button
+                    onclick={() => sendMessage({ type: "clear-auto-organize-retry-queue" })}
+                    class="text-[10px] font-medium text-amber-600 dark:text-amber-400 hover:underline"
+                  >Clear</button>
+                </div>
+              </div>
             </div>
           {/if}
 

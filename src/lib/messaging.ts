@@ -43,6 +43,9 @@ export type MessageRequest =
   | { type: "run-clean-folders" }
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }
+  | { type: "get-auto-organize-retry-queue" }
+  | { type: "clear-auto-organize-retry-queue" }
+  | { type: "retry-auto-organize-now" }
   | { type: "abort-operation"; operation: "organize" | "health" | "notes" | "tags" | "duplicates" | "duplicates-delete" | "clean-folders" };
 
 export type MessageResponse =

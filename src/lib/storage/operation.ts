@@ -252,3 +252,55 @@ export const cleanFoldersOp = {
     return storage.watch<CleanFoldersOperation>(CLEAN_FOLDERS_KEY, (v) => cb(v ?? CLEAN_FOLDERS_IDLE));
   },
 };
+
+// --- Auto-organize retry queue ---
+
+export interface AutoOrganizeRetryItem {
+  bookmarkId: string;
+  title: string;
+  url: string;
+  attempts: number;
+  lastAttempt: number;
+}
+
+const RETRY_QUEUE_KEY = "local:autoOrganizeRetryQueue";
+const MAX_ATTEMPTS = 5;
+const MAX_QUEUE_SIZE = 100;
+
+export const autoOrganizeRetryQueue = {
+  async get(): Promise<AutoOrganizeRetryItem[]> {
+    return (await storage.getItem<AutoOrganizeRetryItem[]>(RETRY_QUEUE_KEY)) ?? [];
+  },
+  async set(queue: AutoOrganizeRetryItem[]): Promise<void> {
+    await storage.setItem(RETRY_QUEUE_KEY, queue);
+  },
+  async push(item: Omit<AutoOrganizeRetryItem, "attempts" | "lastAttempt">): Promise<void> {
+    const queue = await this.get();
+    const existing = queue.find((q) => q.bookmarkId === item.bookmarkId);
+    if (existing) {
+      existing.attempts++;
+      existing.lastAttempt = Date.now();
+    } else if (queue.length < MAX_QUEUE_SIZE) {
+      queue.push({ ...item, attempts: 1, lastAttempt: Date.now() });
+    }
+    await this.set(queue);
+  },
+  async remove(bookmarkId: string): Promise<void> {
+    const queue = await this.get();
+    await this.set(queue.filter((q) => q.bookmarkId !== bookmarkId));
+  },
+  async getRetryable(): Promise<AutoOrganizeRetryItem[]> {
+    const queue = await this.get();
+    return queue.filter((q) => q.attempts < MAX_ATTEMPTS);
+  },
+  async prune(): Promise<void> {
+    const queue = await this.get();
+    await this.set(queue.filter((q) => q.attempts < MAX_ATTEMPTS));
+  },
+  async clear(): Promise<void> {
+    await storage.setItem(RETRY_QUEUE_KEY, []);
+  },
+  watch(cb: (queue: AutoOrganizeRetryItem[]) => void): () => void {
+    return storage.watch<AutoOrganizeRetryItem[]>(RETRY_QUEUE_KEY, (v) => cb(v ?? []));
+  },
+};
