@@ -4,6 +4,7 @@ export type MessageRequest =
   | { type: "test-connection"; config: ProviderConfig }
   | { type: "ai-chat"; messages: { role: "system" | "user" | "assistant"; content: string }[] }
   | { type: "get-bookmark-tree" }
+  | { type: "get-dashboard-stats" }
   | { type: "check-url"; url: string }
   | { type: "organize-bookmarks"; mode: "all" | "uncategorized" }
   | { type: "apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }

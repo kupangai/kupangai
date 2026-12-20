@@ -31,6 +31,15 @@
 
   // Global activity tracking
   let healthStatus = $state<HealthOperation["status"]>("idle");
+  let statusesLoaded = $state(false);
+  let deadLinks = $state<number | null>(null);
+  let duplicateGroupCount = $state<number | null>(null);
+  const countDead = (op: HealthOperation) =>
+    op.status === "done" || op.results.length > 0
+      ? op.results.filter((r) => r.status === "broken" || r.status === "error").length
+      : null;
+  const countDuplicates = (op: DuplicatesOperation) =>
+    op.status === "done" || op.groups.length > 0 ? op.groups.length : null;
   let notesStatus = $state<NotesOperation["status"]>("idle");
   let tagsStatus = $state<TagsOperation["status"]>("idle");
   let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
@@ -41,10 +50,10 @@
   settingsStorage.get().then((c) => { hasProvider = !!c; });
   storage.watch("local:providerConfig", (c) => { hasProvider = !!c; });
 
-  const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; });
+  const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; deadLinks = countDead(op); });
   const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
   const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
-  const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; });
+  const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; duplicateGroupCount = countDuplicates(op); });
   const unwatchClean = cleanFoldersOp.watch((op) => { cleanOp = op; });
   const unwatchMerge = mergeFoldersOp.watch((op) => { mergeOp = op; });
   const unwatchRetry = autoOrganizeRetryQueue.watch((q) => { retryQueueCount = q.length; });
@@ -59,13 +68,14 @@
       sendMessage({ type: "get-merge-folders-status" }),
       sendMessage({ type: "get-auto-organize-retry-queue" }),
     ]);
-    if (h.ok && "data" in h) healthStatus = (h.data as HealthOperation).status;
+    if (h.ok && "data" in h) { healthStatus = (h.data as HealthOperation).status; deadLinks = countDead(h.data as HealthOperation); }
     if (n.ok && "data" in n) notesStatus = (n.data as NotesOperation).status;
     if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
-    if (d.ok && "data" in d) duplicatesStatus = (d.data as DuplicatesOperation).status;
+    if (d.ok && "data" in d) { duplicatesStatus = (d.data as DuplicatesOperation).status; duplicateGroupCount = countDuplicates(d.data as DuplicatesOperation); }
     if (cf.ok && "data" in cf) cleanOp = cf.data as CleanFoldersOperation;
     if (mf.ok && "data" in mf) mergeOp = mf.data as MergeFoldersOperation;
     if (rq.ok && "data" in rq) retryQueueCount = (rq.data as { count: number }).count;
+    statusesLoaded = true;
   }
 
   interface RunningOp { label: string; tab: Tab }
@@ -119,16 +129,61 @@
     }
   }
 
+  interface DashboardStats {
+    bookmarks: number;
+    folders: number;
+    uncategorized: number;
+    emptyFolders: number;
+    duplicateFolders: number;
+  }
+  let stats = $state<DashboardStats | null>(null);
+
   async function loadDashboard() {
-    const res = await sendMessage({ type: "get-bookmark-tree" });
+    const res = await sendMessage({ type: "get-dashboard-stats" });
     if (res.ok && "data" in res) {
-      const data = res.data as {
-        bookmarks: unknown[];
-        folderPaths: string[];
-      };
-      bookmarkCount = data.bookmarks.length;
-      folderCount = data.folderPaths.length;
+      stats = res.data as DashboardStats;
+      bookmarkCount = stats.bookmarks;
+      folderCount = stats.folders;
     }
+  }
+
+  // Refresh the counts whenever an operation that changes bookmarks finishes
+  $effect(() => {
+    void orgOp.status;
+    void cleanOp.status;
+    void mergeOp.status;
+    loadDashboard();
+  });
+
+  // Keep the counts live when bookmarks change in the browser (debounced)
+  $effect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadDashboard, 400);
+    };
+    const events = [
+      browser.bookmarks.onCreated,
+      browser.bookmarks.onRemoved,
+      browser.bookmarks.onMoved,
+      browser.bookmarks.onChanged,
+      browser.bookmarks.onImportEnded,
+    ];
+    for (const e of events) e.addListener(refresh);
+    return () => {
+      clearTimeout(timer);
+      for (const e of events) e.removeListener(refresh);
+    };
+  });
+
+  async function startHealthCheck() {
+    activeTab = "health";
+    await sendMessage({ type: "run-health-check" });
+  }
+
+  async function startDuplicateScan() {
+    activeTab = "duplicates";
+    await sendMessage({ type: "run-duplicates-scan" });
   }
 
   async function organize(mode: "all" | "uncategorized") {
@@ -188,7 +243,6 @@
     loadDashboard();
   }
 
-  loadDashboard();
   loadOrganizeStatus();
   loadAllStatuses();
 </script>
@@ -311,25 +365,54 @@
             </div>
           </div>
 
-          <div class="flex gap-2">
-            {#if cleanOp.status === "idle" && !pendingConfirm}
-              <button
-                onclick={cleanEmptyFolders}
-                class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                title={t("dashboard.cleanFoldersTitle")}
-              >
-                {t("dashboard.cleanFolders")}
-              </button>
-            {/if}
-          </div>
-          {#if mergeOp.status === "idle" && !pendingConfirm}
+          {#snippet attentionRow(label: string, action: string, onclick: () => void)}
             <button
-              onclick={mergeDuplicateFolders}
-              class="w-full px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-              title={t("dashboard.mergeFoldersTitle")}
+              {onclick}
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
-              {t("dashboard.mergeFolders")}
+              <span class="text-gray-700 dark:text-gray-300">{label}</span>
+              <span class="shrink-0 font-medium text-indigo-600 dark:text-indigo-400">{action} &rarr;</span>
             </button>
+          {/snippet}
+
+          {#if stats}
+            {@const canAct = cleanOp.status === "idle" && mergeOp.status === "idle" && !pendingConfirm}
+            {@const needsHealthCheck = statusesLoaded && deadLinks === null && (healthStatus === "idle" || healthStatus === "error")}
+            {@const needsDuplicateScan = statusesLoaded && duplicateGroupCount === null && (duplicatesStatus === "idle" || duplicatesStatus === "error")}
+            {@const hasItems =
+              needsHealthCheck || needsDuplicateScan ||
+              stats.uncategorized > 0 || (deadLinks ?? 0) > 0 || (duplicateGroupCount ?? 0) > 0 ||
+              (canAct && (stats.emptyFolders > 0 || stats.duplicateFolders > 0))}
+            <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+              {t("dashboard.attention")}
+            </h2>
+            {#if hasItems}
+              <div class="space-y-2">
+                {#if stats.uncategorized > 0}
+                  {@render attentionRow(t("dashboard.attention.uncategorized", { count: stats.uncategorized }), t("dashboard.attention.organize"), () => (activeTab = "organize"))}
+                {/if}
+                {#if (deadLinks ?? 0) > 0}
+                  {@render attentionRow(t("dashboard.attention.dead", { count: deadLinks ?? 0 }), t("dashboard.attention.review"), () => (activeTab = "health"))}
+                {/if}
+                {#if (duplicateGroupCount ?? 0) > 0}
+                  {@render attentionRow(t("dashboard.attention.duplicates", { count: duplicateGroupCount ?? 0 }), t("dashboard.attention.review"), () => (activeTab = "duplicates"))}
+                {/if}
+                {#if needsHealthCheck}
+                  {@render attentionRow(t("dashboard.attention.neverChecked"), t("dashboard.attention.runCheck"), startHealthCheck)}
+                {/if}
+                {#if needsDuplicateScan}
+                  {@render attentionRow(t("dashboard.attention.neverScanned"), t("dashboard.attention.scan"), startDuplicateScan)}
+                {/if}
+                {#if canAct && stats.emptyFolders > 0}
+                  {@render attentionRow(t("dashboard.attention.emptyFolders", { count: stats.emptyFolders }), t("dashboard.attention.clean"), cleanEmptyFolders)}
+                {/if}
+                {#if canAct && stats.duplicateFolders > 0}
+                  {@render attentionRow(t("dashboard.attention.duplicateFolders", { count: stats.duplicateFolders }), t("dashboard.attention.merge"), mergeDuplicateFolders)}
+                {/if}
+              </div>
+            {:else if canAct && statusesLoaded}
+              <EmptyState variant="success" title={t("dashboard.attention.none")} />
+            {/if}
           {/if}
 
           {#if pendingConfirm}

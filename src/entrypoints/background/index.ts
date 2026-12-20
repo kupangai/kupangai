@@ -1280,6 +1280,28 @@ async function handleMessage(
       }
     }
 
+    case "get-dashboard-stats": {
+      try {
+        const tree = await getFullTree();
+        const bookmarks = flattenBookmarks(tree);
+        return {
+          ok: true,
+          data: {
+            bookmarks: bookmarks.length,
+            folders: getFolderPaths(extractFolders(tree)).length,
+            uncategorized: getUncategorizedBookmarks(bookmarks, tree).length,
+            emptyFolders: findEmptyFolders(tree).length,
+            duplicateFolders: (await collectAllDuplicateFolderMerges(tree)).length,
+          },
+        };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : trSync("error.readBookmarks"),
+        };
+      }
+    }
+
     case "organize-bookmarks": {
       if (message.mode === "all" && !(await isPremiumActive())) {
         return await premiumRequired();
