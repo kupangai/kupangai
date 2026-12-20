@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 import { test as base, chromium, expect, type BrowserContext, type Page } from "@playwright/test";
 import { startMockServer, type MockServer } from "./mock-server";
@@ -13,16 +14,30 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  context: async ({}, use) => {
+  context: async ({}, use, testInfo) => {
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium", // new headless mode, which supports extensions
       args: [
         `--disable-extensions-except=${EXTENSION_PATH}`,
         `--load-extension=${EXTENSION_PATH}`,
       ],
+      // Playwright's own `video` option doesn't reach a custom persistent context,
+      // so record here and keep the files only when the test fails.
+      recordVideo: { dir: testInfo.outputPath("video") },
     });
     await use(context);
+
     await context.close();
+    const videoDir = testInfo.outputPath("video");
+    if (testInfo.status !== testInfo.expectedStatus) {
+      // Attach every recording, including pages the test closed itself
+      const files = (await fs.readdir(videoDir).catch(() => [])).filter((f) => f.endsWith(".webm"));
+      for (const [i, file] of files.entries()) {
+        await testInfo.attach(`video-${i + 1}`, { path: path.join(videoDir, file), contentType: "video/webm" });
+      }
+    } else {
+      await fs.rm(videoDir, { recursive: true, force: true });
+    }
   },
 
   extensionId: async ({ context }, use) => {
@@ -55,6 +70,7 @@ export { expect };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const chrome: any;
 interface TreeNode {
+  id: string;
   title: string;
   url?: string;
   children?: TreeNode[];
@@ -103,6 +119,26 @@ export async function listBookmarks(page: Page): Promise<{ title: string; folder
       }
     };
     walk(await chrome.bookmarks.getTree(), "");
+    return out;
+  });
+}
+
+/** User-created folders (not the browser's built-in roots) with the titles of their direct bookmarks. */
+export async function listFolders(page: Page): Promise<{ title: string; bookmarks: string[] }[]> {
+  return page.evaluate(async () => {
+    const builtIn = new Set(["0", "1", "2", "3"]);
+    const out: { title: string; bookmarks: string[] }[] = [];
+    const walk = (nodes: TreeNode[]) => {
+      for (const n of nodes) {
+        if (n.children) {
+          if (!builtIn.has(n.id)) {
+            out.push({ title: n.title, bookmarks: n.children.filter((c) => c.url).map((c) => c.title) });
+          }
+          walk(n.children);
+        }
+      }
+    };
+    walk(await chrome.bookmarks.getTree());
     return out;
   });
 }
