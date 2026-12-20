@@ -16,12 +16,14 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "wxt build && playwright test"
+    "test:e2e": "npm run build:e2e && playwright test",
+    "build:e2e": "POLAR_ORG_ID=e2e-org POLAR_VALIDATION_URL=http://127.0.0.1:4517/v1/customer-portal/license-keys/validate wxt build"
   },
   "dependencies": {
     "svelte": "^5.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
     "@tailwindcss/vite": "^4.3.5",

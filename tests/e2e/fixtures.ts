@@ -3,6 +3,8 @@ import path from "node:path";
 import { test as base, chromium, expect, type BrowserContext, type Page } from "@playwright/test";
 import { startMockServer, type MockServer } from "./mock-server";
 
+export { VALID_LICENSE_KEY } from "./mock-server";
+
 const EXTENSION_PATH = path.resolve(import.meta.dirname, "../../.output/chrome-mv3");
 
 interface Fixtures {
@@ -62,13 +64,10 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect };
+export type { Page };
 
 // --- Helpers that run inside the extension page (they use the chrome.* APIs directly) ---
 
-// The callbacks passed to page.evaluate run in the browser, where `chrome` exists.
-// Node-side type-checking doesn't know it, so declare it loosely.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-declare const chrome: any;
 interface TreeNode {
   id: string;
   title: string;
@@ -161,4 +160,11 @@ export async function setOrganizationSettings(
       organizationSettings: { autoOrganize: false, allowNewFolders: true, batchSize: 20, ...s },
     });
   }, settings);
+}
+
+/** Pretend a valid license was activated (what the Settings flow stores). */
+export async function grantPro(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await chrome.storage.local.set({ license: { key: "E2E-PRO", status: "active", validatedAt: Date.now() } });
+  });
 }

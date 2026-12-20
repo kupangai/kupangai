@@ -17,6 +17,10 @@ export default defineConfig({
     plugins: [tailwindcss()],
     define: {
       __POLAR_ORG_ID__: JSON.stringify(process.env.POLAR_ORG_ID ?? ""),
+      // Overridable only for E2E builds, which point it at a local mock server
+      __POLAR_VALIDATION_URL__: JSON.stringify(
+        process.env.POLAR_VALIDATION_URL ?? "https://api.polar.sh/v1/customer-portal/license-keys/validate",
+      ),
       __COMMIT_SHA__: JSON.stringify(git("rev-parse HEAD")),
       __COMMIT_SHA_SHORT__: JSON.stringify(git("rev-parse --short HEAD")),
       __GIT_TAG__: JSON.stringify(git("describe --tags --exact-match HEAD") || ""),
