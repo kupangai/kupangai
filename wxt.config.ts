@@ -22,7 +22,7 @@ export default defineConfig({
       __GIT_TAG__: JSON.stringify(git("describe --tags --exact-match HEAD") || ""),
     },
   }),
-  manifest: {
+  manifest: ({ browser }) => ({
     name: "Kupangai",
     description:
       "AI-powered bookmark organizer that categorizes, detects broken links, finds duplicates, and auto-organizes your bookmarks",
@@ -43,5 +43,20 @@ export default defineConfig({
         description: "Open Kupangai",
       },
     },
-  },
+    // Firefox only: a stable add-on ID is required for signing and AMO, and it
+    // can never change once published. Data-collection disclosure is mandatory
+    // for new AMO submissions (see PRIVACY.md).
+    ...(browser === "firefox"
+      ? {
+          browser_specific_settings: {
+            gecko: {
+              id: "kupangai@kupang.ai",
+              data_collection_permissions: {
+                required: ["bookmarksInfo", "authenticationInfo"],
+              },
+            },
+          },
+        }
+      : {}),
+  }),
 });

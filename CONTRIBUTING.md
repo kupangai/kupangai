@@ -10,7 +10,7 @@ Thanks for your interest in contributing! This guide covers everything you need 
 ## Setup
 
 ```sh
-git clone https://github.com/<your-username>/kupangai.git
+git clone https://github.com/kupangai/kupangai.git
 cd kupangai
 npm install
 ```

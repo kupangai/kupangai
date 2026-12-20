@@ -18,12 +18,11 @@ Kupangai is fully functional for free. A small one-time license unlocks extra po
 - **Broken link detection** — On-demand health check for all bookmarks: dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
 - **Duplicate detection** — Finds exact URL duplicates, near-duplicates (same page, different tracking params), and title-based matches.
 - **Quick search** — Instant search overlay across all bookmarks.
-- **Undo & action history** — Revert AI-suggested moves with one click. Full action history log.
 - **Empty folder cleanup** — Scan and remove empty bookmark folders left behind after reorganization.
 - **Dark mode** — Follows your system preference.
 - **Multi-provider AI** — Bring your own key. Supports any OpenAI-compatible endpoint (OpenAI, Ollama, LocalAI, LM Studio, Groq, OpenRouter, vLLM), Anthropic (Claude), and Google Gemini natively.
 - **Dynamic model picker** — Fetches available models from your server for easy selection.
-- **Privacy-first** — All data stays in your browser. API keys stored locally, never synced.
+- **Privacy-first** — No analytics and no Kupangai servers. API keys stay in your browser, never synced. See the [privacy policy](PRIVACY.md).
 - **Keyboard shortcut** — `Alt+Shift+B` to open the popup.
 
 ### Pro
@@ -51,6 +50,13 @@ Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchas
 | Firefox | V2       | Supported |
 | Safari  | —        | Not yet   |
 
+## Installation
+
+- **Chrome / Edge / Vivaldi:** download `kupangai-<version>-chrome.zip` (or `-edge.zip`) from the [latest release](https://github.com/kupangai/kupangai/releases/latest), unzip it, open `chrome://extensions`, enable Developer mode and click "Load unpacked".
+- **Firefox:** release zips on GitHub are **not signed**, so Firefox refuses to install them permanently (it may report the file as "corrupt"). Use `about:debugging#/runtime/this-firefox` → "Load Temporary Add-on" (lasts until restart), or install from addons.mozilla.org once listed.
+
+Store listings are being prepared; see [docs/publishing.md](docs/publishing.md).
+
 ## Getting Started
 
 ### Prerequisites
@@ -60,7 +66,7 @@ Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchas
 ### Install
 
 ```sh
-git clone https://github.com/<your-username>/kupangai.git
+git clone https://github.com/kupangai/kupangai.git
 cd kupangai
 ```
 
@@ -145,15 +151,27 @@ After installing the extension, click the extension icon and open **Settings** (
 
 ## Releasing
 
-Push a version tag to trigger the release workflow:
+Use the `release` agent skill (`.agents/skills/release`), or do it by hand:
 
 ```sh
-# bump version in package.json, then:
-git tag v0.1.0
-git push --tags
+npm version X.Y.Z --no-git-tag-version   # updates package.json and the lockfile
+git commit -am "Release vX.Y.Z"
+git tag vX.Y.Z
+git push origin main vX.Y.Z
 ```
 
-This builds zips for both browsers and creates a GitHub Release with the artifacts attached.
+The release workflow fails if the tag does not match the `package.json` version. It then builds Chrome, Firefox and Edge zips, plus a sources zip, and attaches them to a GitHub Release.
+
+## Building from source
+
+Required by addons.mozilla.org reviewers, and handy for anyone verifying a release. Needs Node.js 24+ and npm.
+
+```sh
+npm ci
+npx wxt zip --browser firefox   # output in .output/ (also writes the sources zip)
+```
+
+`POLAR_ORG_ID` (optional) sets the Polar organization used to validate license keys; without it, license validation is disabled. No other environment variables are needed.
 
 ## Tech Stack
 
