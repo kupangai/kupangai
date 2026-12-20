@@ -36,6 +36,7 @@ export const en = {
   "browse.sort.newest": "Newest first",
   "browse.sort.oldest": "Oldest first",
   "browse.sort.title": "Title A–Z",
+  "browse.title.auto7d": "Auto-organized in the last 7 days",
   "browse.title.older2y": "Older than 2 years",
   "browse.title.recent30": "Added in the last 30 days",
   "common.back": "Back",

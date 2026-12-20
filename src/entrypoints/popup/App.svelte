@@ -169,7 +169,7 @@
 
   // Restore where the user was (tab and Browse drill-down) and keep it saved
   const TABS: Tab[] = ["dashboard", "organize", "health", "duplicates", "notes", "tags"];
-  const BROWSE_KINDS = ["older2y", "recent30", "folder", "domain"];
+  const BROWSE_KINDS = ["older2y", "recent30", "auto7d", "folder", "domain"];
   let insightsOpen = $state(true);
   let insightsLoaded = $state(false);
   insightsOpenStorage.get().then((open) => {
@@ -662,6 +662,16 @@
                   </div>
                 {/snippet}
 
+                {#snippet drill(label: string, count: number, f: BrowseFilter)}
+                  {#if count > 0}
+                    <button class="block w-full text-left hover:underline" title={t("browse.open")} onclick={() => (browse = f)}>
+                      {label} &rarr;
+                    </button>
+                  {:else}
+                    <p>{label}</p>
+                  {/if}
+                {/snippet}
+
                 {#if provider}
                   <div>
                     {@render sectionTitle(t("dashboard.insights.ai"))}
@@ -677,24 +687,17 @@
 
                 <div>
                   {@render sectionTitle(t("dashboard.insights.activity"))}
-                  <p>
-                    {stats.autoLast7d > 0
+                  {@render drill(
+                    stats.autoLast7d > 0
                       ? t("dashboard.insights.autoWeek", { count: stats.autoLast7d })
-                      : t("dashboard.insights.noActivity")}
-                  </p>
+                      : t("dashboard.insights.noActivity"),
+                    stats.autoLast7d,
+                    { kind: "auto7d" },
+                  )}
                 </div>
 
                 <div>
                   {@render sectionTitle(t("dashboard.insights.age"))}
-                  {#snippet drill(label: string, count: number, f: BrowseFilter)}
-                    {#if count > 0}
-                      <button class="block w-full text-left hover:underline" title={t("browse.open")} onclick={() => (browse = f)}>
-                        {label} &rarr;
-                      </button>
-                    {:else}
-                      <p>{label}</p>
-                    {/if}
-                  {/snippet}
                   {@render drill(t("dashboard.insights.added30", { count: stats.addedLast30d }), stats.addedLast30d, { kind: "recent30" })}
                   {@render drill(t("dashboard.insights.older2y", { count: stats.olderThan2y }), stats.olderThan2y, { kind: "older2y" })}
                 </div>

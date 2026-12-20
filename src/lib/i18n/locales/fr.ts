@@ -36,6 +36,7 @@ export const fr: Record<MessageKey, Message> = {
   "browse.sort.newest": "Plus récents d'abord",
   "browse.sort.oldest": "Plus anciens d'abord",
   "browse.sort.title": "Titre A–Z",
+  "browse.title.auto7d": "Organisés automatiquement ces 7 derniers jours",
   "browse.title.older2y": "Plus de 2 ans",
   "browse.title.recent30": "Ajoutés ces 30 derniers jours",
   "common.back": "Retour",

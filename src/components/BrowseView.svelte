@@ -3,8 +3,9 @@
   import { t, formatDate } from "~/lib/i18n/index.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
-  import { filterBookmarks, sortBookmarks, type BrowseFilter, type BrowseSort } from "~/lib/bookmarks/insights";
+  import { autoOrganizedIds, filterBookmarks, sortBookmarks, type BrowseFilter, type BrowseSort } from "~/lib/bookmarks/insights";
   import type { FlatBookmark, FolderNode } from "~/lib/bookmarks/tree";
+  import type { ActionEntry } from "~/lib/storage/history";
 
   let { filter, onback }: { filter: BrowseFilter; onback: () => void } = $props();
 
@@ -12,6 +13,7 @@
 
   let all = $state<FlatBookmark[]>([]);
   let folders = $state<{ id: string; path: string }[]>([]);
+  let autoIds = $state<Set<string>>(new Set());
   let loading = $state(true);
   let error = $state("");
   let sort = $state<BrowseSort>("oldest");
@@ -24,10 +26,11 @@
   let title = $derived(
     filter.kind === "older2y" ? t("browse.title.older2y")
     : filter.kind === "recent30" ? t("browse.title.recent30")
+    : filter.kind === "auto7d" ? t("browse.title.auto7d")
     : filter.kind === "folder" ? filter.path
     : filter.domain,
   );
-  let matches = $derived(sortBookmarks(filterBookmarks(all, filter), sort));
+  let matches = $derived(sortBookmarks(filterBookmarks(all, filter, Date.now(), autoIds), sort));
   let visible = $derived(matches.slice(0, visibleCount));
   let allSelected = $derived(matches.length > 0 && selected.size === matches.length);
 
@@ -47,6 +50,12 @@
       folders = flattenFolders(data.folders);
     } else {
       error = "error" in res ? (res.error as string) : "";
+    }
+    if (filter.kind === "auto7d") {
+      const h = await sendMessage({ type: "get-history" });
+      if (h.ok && "data" in h) {
+        autoIds = autoOrganizedIds((h.data as { entries: ActionEntry[] }).entries);
+      }
     }
     loading = false;
   }

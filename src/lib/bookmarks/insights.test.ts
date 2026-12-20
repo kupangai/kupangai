@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeInsights, domainOf, filterBookmarks, sortBookmarks, LARGE_FOLDER_THRESHOLD } from "./insights";
+import { autoOrganizedIds, computeInsights, domainOf, filterBookmarks, sortBookmarks, LARGE_FOLDER_THRESHOLD } from "./insights";
 import type { FlatBookmark } from "./tree";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -88,5 +88,25 @@ describe("sortBookmarks", () => {
     expect(ids(sortBookmarks(list, "newest"))).toEqual(["1", "2", "3"]);
     expect(ids(sortBookmarks(list, "title"))).toEqual(["2", "1", "3"]);
     expect(ids(list)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("auto-organized bookmarks", () => {
+  const entries = [
+    { auto: true, timestamp: NOW - 2 * DAY, bookmarkId: "1" },
+    { auto: true, timestamp: NOW - 2 * DAY, bookmarkId: "1" },
+    { auto: true, timestamp: NOW - 9 * DAY, bookmarkId: "2" },
+    { auto: false, timestamp: NOW - 1 * DAY, bookmarkId: "3" },
+    { timestamp: NOW - 1 * DAY, bookmarkId: "4" },
+  ];
+
+  it("keeps unique ids of auto moves from the last 7 days", () => {
+    expect([...autoOrganizedIds(entries, NOW)]).toEqual(["1"]);
+  });
+
+  it("filters existing bookmarks by those ids", () => {
+    const list = [bm(1), bm(2), bm(3)];
+    const ids = autoOrganizedIds(entries, NOW);
+    expect(filterBookmarks(list, { kind: "auto7d" }, NOW, ids).map((b) => b.id)).toEqual(["1"]);
   });
 });

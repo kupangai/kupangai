@@ -63,18 +63,32 @@ export function computeInsights(
 export type BrowseFilter =
   | { kind: "older2y" }
   | { kind: "recent30" }
+  | { kind: "auto7d" }
   | { kind: "folder"; path: string }
   | { kind: "domain"; domain: string };
 
 export type BrowseSort = "oldest" | "newest" | "title";
 
 /** The bookmarks behind an insight, using the same rules as computeInsights. */
+/** IDs of bookmarks the auto-organizer moved in the last 7 days, from the action history. */
+export function autoOrganizedIds(
+  entries: { auto?: boolean; timestamp: number; bookmarkId: string }[],
+  now: number = Date.now(),
+): Set<string> {
+  return new Set(
+    entries.filter((e) => e.auto && now - e.timestamp <= 7 * DAY_MS).map((e) => e.bookmarkId),
+  );
+}
+
 export function filterBookmarks(
   bookmarks: FlatBookmark[],
   filter: BrowseFilter,
   now: number = Date.now(),
+  autoIds: Set<string> = new Set(),
 ): FlatBookmark[] {
   switch (filter.kind) {
+    case "auto7d":
+      return bookmarks.filter((b) => autoIds.has(b.id));
     case "older2y":
       return bookmarks.filter((b) => !!b.dateAdded && now - b.dateAdded > 730 * DAY_MS);
     case "recent30":
