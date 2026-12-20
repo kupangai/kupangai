@@ -22,6 +22,8 @@ export const test = base.extend<Fixtures>({
       args: [
         `--disable-extensions-except=${EXTENSION_PATH}`,
         `--load-extension=${EXTENSION_PATH}`,
+        // Fake external sites: *.test resolves to the mock server (see mock-server.ts)
+        `--host-resolver-rules=MAP *.test 127.0.0.1:${process.env.E2E_MOCK_PORT ?? 4517}`,
       ],
       // Playwright's own `video` option doesn't reach a custom persistent context,
       // so record here and keep the files only when the test fails.

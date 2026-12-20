@@ -24,23 +24,30 @@ export interface MockServer {
   mode: "ok" | "http500" | "garbage" | "slow";
   /** Delay used by the "slow" mode */
   delayMs: number;
+  /** Which folder the "AI" files a URL under (defaults to Development / Reading) */
+  folderFor: (url: string) => string;
+  /** The one-line note the "AI" writes for a bookmark */
+  noteFor: (title: string, url: string) => string;
+  /** The tags the "AI" gives a bookmark */
+  tagsFor: (title: string, url: string) => string[];
   close(): Promise<void>;
 }
 
 type Prompt = { role: string; content: string }[];
 
 /** Build the "AI" answer for whichever prompt the extension sent. */
-function answer(messages: Prompt): string {
+function answer(messages: Prompt, h: Pick<MockServer, "folderFor" | "noteFor" | "tagsFor">): string {
+  const folderFor = h.folderFor;
   const system = messages[0]?.content ?? "";
   const user = messages[messages.length - 1]?.content ?? "";
   // Prompt lines look like:   - [123] "Title" → https://host/path
   const lines = [...user.matchAll(/\[(\w+)\] "([^"]*)" → (\S+)/g)];
 
   if (system.startsWith("You generate short descriptions")) {
-    return JSON.stringify(Object.fromEntries(lines.map((m) => [m[1], `Note for ${m[2]}`])));
+    return JSON.stringify(Object.fromEntries(lines.map((m) => [m[1], h.noteFor(m[2]!, m[3]!)])));
   }
   if (system.startsWith("You generate tags")) {
-    return JSON.stringify(Object.fromEntries(lines.map((m) => [m[1], ["mock-tag"]])));
+    return JSON.stringify(Object.fromEntries(lines.map((m) => [m[1], h.tagsFor(m[2]!, m[3]!)])));
   }
   if (system.startsWith("You are a bookmark organizer. Given a bookmark")) {
     // Auto-organize asks about a single bookmark and expects a plain-text folder path
@@ -48,7 +55,7 @@ function answer(messages: Prompt): string {
   }
   if (system.startsWith("You are a bookmark organizer")) {
     return JSON.stringify(
-      Object.fromEntries(lines.map((m) => [m[1], m[3]!.includes("github.com") ? "Development" : "Reading"])),
+      Object.fromEntries(lines.map((m) => [m[1], folderFor(m[3]!)])),
     );
   }
   return "OK"; // e.g. the Settings "Test Connection" ping
@@ -67,7 +74,13 @@ function answer(messages: Prompt): string {
 export async function startMockServer(port = MOCK_PORT): Promise<MockServer> {
   const requests: MockServer["requests"] = [];
   const licenseRequests: MockServer["licenseRequests"] = [];
-  const state = { mode: "ok" as MockServer["mode"], delayMs: 4000 };
+  const state = {
+    mode: "ok" as MockServer["mode"],
+    delayMs: 4000,
+    folderFor: ((url) => (url.includes("github.com") ? "Development" : "Reading")) as MockServer["folderFor"],
+    noteFor: ((title) => `Note for ${title}`) as MockServer["noteFor"],
+    tagsFor: (() => ["mock-tag"]) as MockServer["tagsFor"],
+  };
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -107,13 +120,24 @@ export async function startMockServer(port = MOCK_PORT): Promise<MockServer> {
             res.end("mock provider exploded");
             return;
           }
-          const content = state.mode === "garbage" ? "Sorry, I cannot help with that." : answer(parsed.messages);
+          const content = state.mode === "garbage" ? "Sorry, I cannot help with that." : answer(parsed.messages, state);
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ choices: [{ message: { content } }] }));
         };
         if (state.mode === "slow") setTimeout(reply, state.delayMs);
         else reply();
       });
+      return;
+    }
+
+    // Fake external sites (the screenshots map *.test onto this server). Looked up by host.
+    const hostName = (req.headers.host ?? "").split(":")[0]!;
+    if (hostName.endsWith(".test")) {
+      const gone = /^(oldnews|geocities-fan|startup-that-died)\.test$/.test(hostName);
+      const moved = /^(shortlink-moved)\.test$/.test(hostName);
+      res.statusCode = gone ? 404 : moved ? 301 : 200;
+      if (moved) res.setHeader("Location", "http://example.test/");
+      res.end(gone ? "not found" : "ok");
       return;
     }
 
@@ -146,6 +170,24 @@ export async function startMockServer(port = MOCK_PORT): Promise<MockServer> {
     },
     set mode(m) {
       state.mode = m;
+    },
+    get folderFor() {
+      return state.folderFor;
+    },
+    set folderFor(fn) {
+      state.folderFor = fn;
+    },
+    get noteFor() {
+      return state.noteFor;
+    },
+    set noteFor(fn) {
+      state.noteFor = fn;
+    },
+    get tagsFor() {
+      return state.tagsFor;
+    },
+    set tagsFor(fn) {
+      state.tagsFor = fn;
     },
     get delayMs() {
       return state.delayMs;

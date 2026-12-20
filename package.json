@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "npm run build:e2e && playwright test",
-    "build:e2e": "POLAR_ORG_ID=e2e-org POLAR_VALIDATION_URL=http://127.0.0.1:4517/v1/customer-portal/license-keys/validate wxt build"
+    "build:e2e": "POLAR_ORG_ID=e2e-org POLAR_VALIDATION_URL=http://127.0.0.1:4517/v1/customer-portal/license-keys/validate wxt build",
+    "screenshots": "npm run build:e2e && playwright test --config playwright.screenshots.config.ts"
   },
   "dependencies": {
     "svelte": "^5.0.0"
