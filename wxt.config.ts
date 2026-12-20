@@ -45,7 +45,7 @@ export default defineConfig({
     },
     // Firefox only: a stable add-on ID is required for signing and AMO, and it
     // can never change once published. Data-collection disclosure is mandatory
-    // for new AMO submissions (see PRIVACY.md).
+    // for new AMO submissions (see https://kupang.ai/privacy/).
     ...(browser === "firefox"
       ? {
           browser_specific_settings: {

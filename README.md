@@ -22,7 +22,7 @@ Kupangai is fully functional for free. A small one-time license unlocks extra po
 - **Dark mode** — Follows your system preference.
 - **Multi-provider AI** — Bring your own key. Supports any OpenAI-compatible endpoint (OpenAI, Ollama, LocalAI, LM Studio, Groq, OpenRouter, vLLM), Anthropic (Claude), and Google Gemini natively.
 - **Dynamic model picker** — Fetches available models from your server for easy selection.
-- **Privacy-first** — No analytics and no Kupangai servers. API keys stay in your browser, never synced. See the [privacy policy](PRIVACY.md).
+- **Privacy-first** — No analytics and no Kupangai servers. API keys stay in your browser, never synced. See the [privacy policy](https://kupang.ai/privacy/).
 - **Keyboard shortcut** — `Alt+Shift+B` to open the popup.
 
 ### Pro

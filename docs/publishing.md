@@ -10,7 +10,7 @@ Release zips come from the GitHub release (see the `release` skill). Every store
 
 ## Checklist before the first submission
 
-- [ ] Privacy policy URL: `https://github.com/kupangai/kupangai/blob/main/PRIVACY.md` (the repo must be public)
+- [ ] Privacy policy URL: `https://kupang.ai/privacy/` (source: the `privacy/index.html` page in the kupangai/kupang.ai repo)
 - [ ] Screenshots: 1280×800 (Chrome/Edge) and any size for AMO. Capture the dashboard, organize preview, health check and the dark mode.
 - [ ] Icon: `public/icons/icon-128.png`
 - [ ] Firefox add-on ID `kupangai@kupang.ai` is set in `wxt.config.ts`. **It can never change after the first AMO submission.**
