@@ -67,11 +67,11 @@
     testing = true;
     testResult = null;
     try {
-      const response = await browser.runtime.sendMessage({
+      const response = await sendMessage({
         type: "test-connection",
         config,
       });
-      testResult = response;
+      testResult = response as { ok: boolean; message: string };
     } catch (e) {
       testResult = {
         ok: false,

@@ -1,5 +1,6 @@
 import { storage } from "wxt/utils/storage";
 import type { ProviderConfig } from "~/lib/ai/types";
+import { toPlain } from "~/lib/plain";
 
 export const settingsStorage = {
   async get(): Promise<ProviderConfig | null> {
@@ -7,7 +8,7 @@ export const settingsStorage = {
   },
 
   async set(config: ProviderConfig): Promise<void> {
-    await storage.setItem("local:providerConfig", config);
+    await storage.setItem("local:providerConfig", toPlain(config));
   },
 
   async clear(): Promise<void> {
@@ -35,7 +36,7 @@ export const organizationSettingsStorage = {
   },
 
   async set(settings: OrganizationSettings): Promise<void> {
-    await storage.setItem("local:organizationSettings", settings);
+    await storage.setItem("local:organizationSettings", toPlain(settings));
   },
 };
 
@@ -59,7 +60,7 @@ export const healthCheckSettingsStorage = {
   },
 
   async set(settings: HealthCheckSettings): Promise<void> {
-    await storage.setItem("local:healthCheckSettings", settings);
+    await storage.setItem("local:healthCheckSettings", toPlain(settings));
   },
 };
 

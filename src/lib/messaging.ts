@@ -1,4 +1,5 @@
 import type { ProviderConfig } from "./ai/types";
+import { toPlain } from "./plain";
 
 export type MessageRequest =
   | { type: "test-connection"; config: ProviderConfig }
@@ -63,5 +64,5 @@ export type MessageResponse =
   | { ok: false; error: string };
 
 export async function sendMessage(request: MessageRequest): Promise<MessageResponse> {
-  return browser.runtime.sendMessage(request);
+  return browser.runtime.sendMessage(toPlain(request));
 }
