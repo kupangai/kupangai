@@ -125,6 +125,7 @@
     </div>
     <select
       bind:value={sort}
+      aria-label={t("browse.sortLabel")}
       class="ml-auto text-xs rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-1.5 py-1"
     >
       <option value="oldest">{t("browse.sort.oldest")}</option>
@@ -174,6 +175,7 @@
           </button>
           <select
             bind:value={moveTarget}
+            aria-label={t("browse.moveTo")}
             class="flex-1 min-w-0 text-xs rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-1.5 py-1.5"
           >
             <option value="">{t("browse.moveTo")}</option>
@@ -195,7 +197,13 @@
     <div class="fill-list max-h-[340px] overflow-y-auto space-y-1">
       {#each visible as b (b.id)}
         <div class="flex items-start gap-2 p-2 rounded-md bg-gray-50 dark:bg-gray-800">
-          <input type="checkbox" class="mt-1" checked={selected.has(b.id)} onchange={() => toggle(b.id)} />
+          <input
+            type="checkbox"
+            class="mt-1"
+            aria-label={t("browse.selectOne", { title: b.title || b.url })}
+            checked={selected.has(b.id)}
+            onchange={() => toggle(b.id)}
+          />
           <div class="min-w-0 flex-1">
             <a
               href={b.url}

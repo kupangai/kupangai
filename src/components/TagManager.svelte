@@ -117,7 +117,7 @@
       </button>
       <h3 class="text-base font-medium text-gray-900 dark:text-gray-100">
         {t("tags.tagLabel")} <span class="text-indigo-600 dark:text-indigo-400">{selectedTag}</span>
-        <span class="text-gray-400 dark:text-gray-500 font-normal">
+        <span class="text-gray-500 dark:text-gray-400 font-normal">
           ({bookmarksForTag.length})
         </span>
       </h3>
@@ -128,7 +128,7 @@
         <div class="flex items-start justify-between gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800">
           <div class="min-w-0 flex-1">
             <p class="text-sm text-gray-900 dark:text-gray-100 truncate">{bookmark.title}</p>
-            <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{bookmark.url}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{bookmark.url}</p>
           </div>
           <button
             onclick={() => removeTagFromBookmark(bookmark.id, selectedTag!)}
@@ -205,7 +205,7 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">{t("tags.generating")}</p>
         </div>
         {#if genOp.progress}
-          <p class="text-xs text-gray-400 dark:text-gray-500">
+          <p class="text-xs text-gray-500 dark:text-gray-400">
             {t("progress.batches", { batch: genOp.progress.processedBatches, batches: genOp.progress.totalBatches, done: genOp.progress.processedItems, total: genOp.progress.totalItems })}
           </p>
           <div class="w-40 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">

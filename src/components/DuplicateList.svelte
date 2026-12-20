@@ -302,8 +302,8 @@
                     <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">{t("duplicates.newest")}</span>
                   {/if}
                 </p>
-                <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{bookmark.url}</p>
-                <p class="text-[10px] text-gray-400 dark:text-gray-500">
+                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{bookmark.url}</p>
+                <p class="text-[10px] text-gray-500 dark:text-gray-400">
                   {bookmark.parentPath}{#if bookmark.dateAdded} &middot; {formatDate(bookmark.dateAdded)}{/if}
                 </p>
               </div>
@@ -368,7 +368,7 @@
                 {/if}
               </div>
               {#if group.parentPath}
-                <p class="text-[10px] text-gray-400 dark:text-gray-500 mb-1">{t("duplicates.in", { path: group.parentPath })}</p>
+                <p class="text-[10px] text-gray-500 dark:text-gray-400 mb-1">{t("duplicates.in", { path: group.parentPath })}</p>
               {/if}
               {#each group.folders as folder, bi}
                 <div
@@ -383,7 +383,7 @@
                         <span class="ml-1 px-1 py-0.5 text-[9px] font-bold rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">{t("duplicates.keep")}</span>
                       {/if}
                     </p>
-                    <p class="text-[10px] text-gray-400 dark:text-gray-500">
+                    <p class="text-[10px] text-gray-500 dark:text-gray-400">
                       {t("duplicates.items", { count: folder.childCount })}{#if folder.dateAdded} &middot; {formatDate(folder.dateAdded)}{/if}
                     </p>
                   </div>

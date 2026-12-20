@@ -196,7 +196,7 @@
             ></div>
           </div>
         {:else}
-          <p class="text-xs text-gray-400 dark:text-gray-500">{t("common.preparing")}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{t("common.preparing")}</p>
         {/if}
         <button
           onclick={abort}
@@ -342,7 +342,7 @@
               <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                 {item.bookmarkTitle}
               </p>
-              <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{item.bookmarkUrl}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{item.bookmarkUrl}</p>
               <span
                 class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium {statusColors[item.status]}"
               >
@@ -385,7 +385,7 @@
             </div>
           {:else if item.waybackUrl === null && (item.status === "broken" || item.status === "error")}
             <div class="mt-1 text-xs">
-              <span class="text-gray-400 dark:text-gray-500">{t("health.noArchive")}</span>
+              <span class="text-gray-500 dark:text-gray-400">{t("health.noArchive")}</span>
             </div>
           {/if}
         </div>

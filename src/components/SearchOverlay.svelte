@@ -84,7 +84,7 @@
             class="block p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
             <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{result.title || result.url}</p>
-            <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{result.url}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{result.url}</p>
           </a>
         {/each}
         {#if visibleCount < results.length}

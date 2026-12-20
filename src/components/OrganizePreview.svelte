@@ -74,9 +74,9 @@
           <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
             {item.bookmarkTitle}
           </p>
-          <p class="text-xs text-gray-400 dark:text-gray-500 truncate">{item.bookmarkUrl}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{item.bookmarkUrl}</p>
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            <span class="text-gray-400 dark:text-gray-500">{item.currentFolder}</span>
+            <span class="text-gray-500 dark:text-gray-400">{item.currentFolder}</span>
             <span class="mx-1">→</span>
             <span class="font-medium text-indigo-600 dark:text-indigo-400">
               {item.targetFolder}

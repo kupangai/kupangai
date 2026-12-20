@@ -17,6 +17,19 @@ export interface HealthResult {
   waybackUrl?: string;
 }
 
+/**
+ * With `redirect: "manual"`, browsers hide the real status of a redirect and
+ * return an opaque response (type "opaqueredirect", status 0), so that case has
+ * to be recognized by type rather than by a 3xx status.
+ */
+function classifyResponse(response: Response): { status: HealthStatus; httpStatus?: number } {
+  if (response.type === "opaqueredirect") return { status: "redirect" };
+  if (response.ok) return { status: "alive", httpStatus: response.status };
+  if (response.status >= 300 && response.status < 400) return { status: "redirect", httpStatus: response.status };
+  if (response.status >= 400) return { status: "broken", httpStatus: response.status };
+  return { status: "alive", httpStatus: response.status };
+}
+
 export async function checkUrl(
   url: string,
   timeoutMs = 10000,
@@ -31,17 +44,7 @@ export async function checkUrl(
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "manual",
     });
-
-    if (response.ok) {
-      return { status: "alive", httpStatus: response.status };
-    }
-    if (response.status >= 300 && response.status < 400) {
-      return { status: "redirect", httpStatus: response.status };
-    }
-    if (response.status >= 400) {
-      return { status: "broken", httpStatus: response.status };
-    }
-    return { status: "alive", httpStatus: response.status };
+    return classifyResponse(response);
   } catch {
     try {
       const response = await fetch(url, {
@@ -49,14 +52,7 @@ export async function checkUrl(
         signal: AbortSignal.timeout(timeoutMs),
         redirect: "manual",
       });
-
-      if (response.ok) {
-        return { status: "alive", httpStatus: response.status };
-      }
-      if (response.status >= 300 && response.status < 400) {
-        return { status: "redirect", httpStatus: response.status };
-      }
-      return { status: "broken", httpStatus: response.status };
+      return classifyResponse(response);
     } catch (e) {
       if (e instanceof DOMException && e.name === "TimeoutError") {
         return { status: "timeout" };

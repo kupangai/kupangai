@@ -106,7 +106,7 @@
       </div>
       <div>
         <h1 class="text-xl font-bold">Kupangai</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">{t("options.title")}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">{t("options.title")}</p>
       </div>
     </header>
 
@@ -415,7 +415,7 @@
             <a href="https://github.com/kupangai/kupangai/issues" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">{t("about.bug")}</a>
           </div>
 
-          <p class="text-[10px] text-gray-400 dark:text-gray-600">
+          <p class="text-[10px] text-gray-500 dark:text-gray-400">
             {t("about.license")}
           </p>
         </div>

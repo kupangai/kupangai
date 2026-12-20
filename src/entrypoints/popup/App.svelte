@@ -330,6 +330,16 @@
     </button>
 {/snippet}
 
+<svelte:window
+  onkeydown={(e) => {
+    // Matches the "Search bookmarks (Ctrl+F)" tooltip; Cmd+F on macOS
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      searchOpen = true;
+    }
+  }}
+/>
+
 <div class="app-root w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
   <header class="app-header bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
     <h1 class="app-title text-xl font-semibold">Kupangai</h1>
@@ -790,7 +800,7 @@
                     ></div>
                   </div>
                 {:else}
-                  <p class="text-xs text-gray-400 dark:text-gray-500">{t("common.preparing")}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{t("common.preparing")}</p>
                 {/if}
                 <button
                   onclick={() => sendMessage({ type: "abort-operation", operation: "organize" })}
