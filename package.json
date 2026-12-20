@@ -3,7 +3,7 @@
   "description": "AI-powered browser extension that organizes, cleans up, and maintains your bookmarks",
   "private": false,
   "license": "AGPL-3.0-only",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "wxt",
