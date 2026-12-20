@@ -40,3 +40,24 @@ export const uiStateStorage = {
     }
   },
 };
+
+/** Whether the dashboard Insights section is expanded. A preference, so it persists across sessions. */
+const INSIGHTS_KEY = "local:insightsOpen";
+
+export const insightsOpenStorage = {
+  async get(): Promise<boolean> {
+    try {
+      return (await storage.getItem<boolean>(INSIGHTS_KEY)) ?? true;
+    } catch {
+      return true;
+    }
+  },
+
+  async set(open: boolean): Promise<void> {
+    try {
+      await storage.setItem(INSIGHTS_KEY, open);
+    } catch {
+      // Best-effort
+    }
+  },
+};

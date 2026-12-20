@@ -10,7 +10,7 @@
   import type { ProviderConfig } from "~/lib/ai/types";
   import BrowseView from "~/components/BrowseView.svelte";
   import type { BrowseFilter } from "~/lib/bookmarks/insights";
-  import { uiStateStorage } from "~/lib/storage/ui-state";
+  import { uiStateStorage, insightsOpenStorage } from "~/lib/storage/ui-state";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -170,6 +170,12 @@
   // Restore where the user was (tab and Browse drill-down) and keep it saved
   const TABS: Tab[] = ["dashboard", "organize", "health", "duplicates", "notes", "tags"];
   const BROWSE_KINDS = ["older2y", "recent30", "folder", "domain"];
+  let insightsOpen = $state(true);
+  let insightsLoaded = $state(false);
+  insightsOpenStorage.get().then((open) => {
+    insightsOpen = open;
+    insightsLoaded = true;
+  });
   let uiRestored = $state(false);
   uiStateStorage.get().then((saved) => {
     if (saved) {
@@ -618,8 +624,18 @@
             </EmptyState>
           {/if}
 
-          {#if stats}
-            <details class="group rounded-md border border-gray-200 dark:border-gray-700">
+          {#if stats && insightsLoaded}
+            <details
+              class="group rounded-md border border-gray-200 dark:border-gray-700"
+              open={insightsOpen}
+              ontoggle={(e) => {
+                const open = e.currentTarget.open;
+                if (open !== insightsOpen) {
+                  insightsOpen = open;
+                  insightsOpenStorage.set(open);
+                }
+              }}
+            >
               <summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                 {t("dashboard.insights")}
               </summary>
