@@ -8,6 +8,12 @@ export interface MockServer {
   origin: string;
   /** Prompts the "AI" received, for assertions */
   requests: { messages: { role: string; content: string }[] }[];
+  /**
+   * How chat completions behave. Change it mid-test to simulate a provider that
+   * fails and then recovers. "http500" returns an API error; "garbage" returns
+   * a 200 whose content is not JSON.
+   */
+  mode: "ok" | "http500" | "garbage";
   close(): Promise<void>;
 }
 
@@ -22,6 +28,7 @@ export interface MockServer {
  */
 export async function startMockServer(): Promise<MockServer> {
   const requests: MockServer["requests"] = [];
+  const state = { mode: "ok" as MockServer["mode"] };
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -38,6 +45,16 @@ export async function startMockServer(): Promise<MockServer> {
       req.on("end", () => {
         const parsed = JSON.parse(body);
         requests.push({ messages: parsed.messages });
+        if (state.mode === "http500") {
+          res.statusCode = 500;
+          res.end("mock provider exploded");
+          return;
+        }
+        if (state.mode === "garbage") {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ choices: [{ message: { content: "Sorry, I cannot help with that." } }] }));
+          return;
+        }
         const user = parsed.messages[parsed.messages.length - 1].content as string;
         // Prompt lines look like:   - [123] "Title" → https://host/path
         const mapping: Record<string, string> = {};
@@ -71,6 +88,12 @@ export async function startMockServer(): Promise<MockServer> {
     baseUrl: `${origin}/v1`,
     origin,
     requests,
+    get mode() {
+      return state.mode;
+    },
+    set mode(m) {
+      state.mode = m;
+    },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

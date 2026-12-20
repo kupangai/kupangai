@@ -142,3 +142,23 @@ export async function listFolders(page: Page): Promise<{ title: string; bookmark
     return out;
   });
 }
+
+/** Set the UI language preference ("auto" | "en" | "fr"), as the Settings picker does. */
+export async function setLanguage(page: Page, language: "auto" | "en" | "fr"): Promise<void> {
+  await page.evaluate(async (l) => {
+    // WXT's "local:language" is stored under "language" in storage.local
+    await chrome.storage.local.set({ language: l });
+  }, language);
+}
+
+/** Override the organization settings (defaults: allowNewFolders true, batchSize 20). */
+export async function setOrganizationSettings(
+  page: Page,
+  settings: { autoOrganize?: boolean; allowNewFolders?: boolean; batchSize?: number },
+): Promise<void> {
+  await page.evaluate(async (s) => {
+    await chrome.storage.local.set({
+      organizationSettings: { autoOrganize: false, allowNewFolders: true, batchSize: 20, ...s },
+    });
+  }, settings);
+}
