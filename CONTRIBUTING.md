@@ -63,7 +63,12 @@ src/
 npm run test            # single run
 npm run test:watch      # watch mode
 npm run check           # Svelte/TypeScript type checking
+npm run test:e2e        # end-to-end tests (builds the extension first)
 ```
+
+### End-to-end tests
+
+E2E tests (`tests/e2e/*.e2e.ts`) use [Playwright](https://playwright.dev) to load the built Chrome extension in Chromium and drive the popup UI. A local mock server (`tests/e2e/mock-server.ts`) stands in for both the AI provider and the bookmarked websites, so no API key or network is needed. Install the browser once with `npx playwright install chromium`. Firefox is not covered (Playwright can't load extensions into it).
 
 ## Building for Production
 
