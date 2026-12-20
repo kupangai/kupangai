@@ -29,9 +29,13 @@ run = "npx wxt zip"
 description = "Build and zip for Firefox"
 run = "npx wxt zip --browser firefox"
 
+[tasks."zip:edge"]
+description = "Build and zip for Edge"
+run = "npx wxt zip --browser edge"
+
 [tasks."zip:all"]
 description = "Build and zip for all browsers"
-depends = ["zip", "zip:firefox"]
+depends = ["zip", "zip:firefox", "zip:edge"]
 
 [tasks.check]
 description = "Run Svelte type checking"
@@ -44,6 +48,18 @@ run = "npx vitest run"
 [tasks."test:watch"]
 description = "Run tests in watch mode"
 run = "npx vitest"
+
+[tasks."build:e2e"]
+description = "Build the Chrome extension for E2E tests (points license checks at the local mock; overwrites .output)"
+run = "npm run build:e2e"
+
+[tasks."test:e2e"]
+description = "Build, then run the Playwright E2E tests"
+run = "npm run test:e2e"
+
+[tasks.screenshots]
+description = "Regenerate the landing-page screenshots into ./screenshots-out"
+run = "npm run screenshots"
 
 [tasks.install]
 description = "Install dependencies"
