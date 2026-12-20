@@ -8,6 +8,8 @@
   import { storage } from "wxt/utils/storage";
   import { settingsStorage } from "~/lib/storage/settings";
   import type { ProviderConfig } from "~/lib/ai/types";
+  import BrowseView from "~/components/BrowseView.svelte";
+  import type { BrowseFilter } from "~/lib/bookmarks/insights";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -162,6 +164,7 @@
   const STALE_DAYS = 30;
   const daysSince = (ts: number | null) => (ts ? Math.floor((Date.now() - ts) / 86_400_000) : null);
   let stats = $state<DashboardStats | null>(null);
+  let browse = $state<BrowseFilter | null>(null);
 
   async function loadDashboard() {
     const res = await sendMessage({ type: "get-dashboard-stats" });
@@ -371,6 +374,9 @@
 
     <main class="flex-1 min-h-0 p-4 overflow-y-auto">
       {#if activeTab === "dashboard"}
+        {#if browse}
+          <BrowseView filter={browse} onback={() => (browse = null)} />
+        {:else}
         <div class="space-y-4">
           <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
             {t("dashboard.overview")}
@@ -647,8 +653,17 @@
 
                 <div>
                   {@render sectionTitle(t("dashboard.insights.age"))}
-                  <p>{t("dashboard.insights.added30", { count: stats.addedLast30d })}</p>
-                  <p>{t("dashboard.insights.older2y", { count: stats.olderThan2y })}</p>
+                  {#snippet drill(label: string, count: number, f: BrowseFilter)}
+                    {#if count > 0}
+                      <button class="block w-full text-left hover:underline" title={t("browse.open")} onclick={() => (browse = f)}>
+                        {label} &rarr;
+                      </button>
+                    {:else}
+                      <p>{label}</p>
+                    {/if}
+                  {/snippet}
+                  {@render drill(t("dashboard.insights.added30", { count: stats.addedLast30d }), stats.addedLast30d, { kind: "recent30" })}
+                  {@render drill(t("dashboard.insights.older2y", { count: stats.olderThan2y }), stats.olderThan2y, { kind: "older2y" })}
                 </div>
 
                 {#if stats.topFolders.length > 0}
@@ -656,9 +671,11 @@
                     {@render sectionTitle(t("dashboard.insights.largestFolders"))}
                     <ul class="space-y-0.5">
                       {#each stats.topFolders as f}
-                        <li class="flex justify-between gap-2">
-                          <span class="truncate" title={f.path}>{f.path}</span>
-                          <span class="tabular-nums text-gray-500 dark:text-gray-400">{f.count}</span>
+                        <li>
+                          <button class="flex w-full justify-between gap-2 text-left hover:underline" title={t("browse.open")} onclick={() => (browse = { kind: "folder", path: f.path })}>
+                            <span class="truncate">{f.path}</span>
+                            <span class="tabular-nums text-gray-500 dark:text-gray-400">{f.count}</span>
+                          </button>
                         </li>
                       {/each}
                     </ul>
@@ -673,9 +690,11 @@
                     {@render sectionTitle(t("dashboard.insights.topDomains"))}
                     <ul class="space-y-0.5">
                       {#each stats.topDomains as d}
-                        <li class="flex justify-between gap-2">
-                          <span class="truncate">{d.domain}</span>
-                          <span class="tabular-nums text-gray-500 dark:text-gray-400">{d.count}</span>
+                        <li>
+                          <button class="flex w-full justify-between gap-2 text-left hover:underline" title={t("browse.open")} onclick={() => (browse = { kind: "domain", domain: d.domain })}>
+                            <span class="truncate">{d.domain}</span>
+                            <span class="tabular-nums text-gray-500 dark:text-gray-400">{d.count}</span>
+                          </button>
                         </li>
                       {/each}
                     </ul>
@@ -685,6 +704,7 @@
             </details>
           {/if}
         </div>
+        {/if}
       {:else if activeTab === "organize"}
         <div class="fill-root space-y-4">
           {#if orgState === "idle" || orgState === "error"}

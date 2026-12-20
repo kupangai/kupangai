@@ -1458,6 +1458,38 @@ async function handleMessage(
       }
     }
 
+    case "move-bookmarks": {
+      try {
+        let moved = 0;
+        const errors: string[] = [];
+        for (const id of message.ids) {
+          try {
+            const [bm] = await browser.bookmarks.get(id);
+            if (!bm || bm.parentId === message.targetFolderId) continue;
+            await browser.bookmarks.move(id, { parentId: message.targetFolderId });
+            await historyStorage.push({
+              type: "move",
+              targetFolder: message.targetFolderPath,
+              bookmarkId: id,
+              title: bm.title ?? "",
+              url: bm.url,
+              originalParentId: bm.parentId ?? "1",
+              originalIndex: bm.index,
+            });
+            moved++;
+          } catch (e) {
+            errors.push(`Failed to move ${id}: ${e instanceof Error ? e.message : "unknown"}`);
+          }
+        }
+        return { ok: true, data: { moved, errors } };
+      } catch (e) {
+        return {
+          ok: false,
+          error: e instanceof Error ? e.message : trSync("error.moveFailed"),
+        };
+      }
+    }
+
     case "get-history": {
       try {
         const entries = await historyStorage.getAll();

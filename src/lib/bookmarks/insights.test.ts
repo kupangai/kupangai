@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeInsights, domainOf, LARGE_FOLDER_THRESHOLD } from "./insights";
+import { computeInsights, domainOf, filterBookmarks, sortBookmarks, LARGE_FOLDER_THRESHOLD } from "./insights";
 import type { FlatBookmark } from "./tree";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -51,5 +51,42 @@ describe("computeInsights", () => {
     const r = computeInsights(list, NOW);
     expect(r.addedLast30d).toBe(1);
     expect(r.olderThan2y).toBe(1);
+  });
+});
+
+describe("filterBookmarks", () => {
+  const list = [
+    bm(1, { dateAdded: NOW - 5 * DAY, parentPath: "A", url: "https://www.x.com/1" }),
+    bm(2, { dateAdded: NOW - 800 * DAY, parentPath: "B", url: "https://y.com/1" }),
+    bm(3, { dateAdded: undefined, parentPath: "A", url: "https://y.com/2" }),
+  ];
+  const ids = (l: FlatBookmark[]) => l.map((b) => b.id);
+
+  it("matches the same bookmarks that computeInsights counts", () => {
+    const r = computeInsights(list, NOW);
+    expect(filterBookmarks(list, { kind: "recent30" }, NOW)).toHaveLength(r.addedLast30d);
+    expect(filterBookmarks(list, { kind: "older2y" }, NOW)).toHaveLength(r.olderThan2y);
+  });
+
+  it("filters by folder and domain", () => {
+    expect(ids(filterBookmarks(list, { kind: "folder", path: "A" }, NOW))).toEqual(["1", "3"]);
+    expect(ids(filterBookmarks(list, { kind: "domain", domain: "x.com" }, NOW))).toEqual(["1"]);
+    expect(ids(filterBookmarks(list, { kind: "domain", domain: "y.com" }, NOW))).toEqual(["2", "3"]);
+  });
+});
+
+describe("sortBookmarks", () => {
+  const list = [
+    bm(1, { title: "b", dateAdded: 200 }),
+    bm(2, { title: "a", dateAdded: 100 }),
+    bm(3, { title: "c", dateAdded: undefined }),
+  ];
+  const ids = (l: FlatBookmark[]) => l.map((b) => b.id);
+
+  it("sorts without mutating and puts undated bookmarks last", () => {
+    expect(ids(sortBookmarks(list, "oldest"))).toEqual(["2", "1", "3"]);
+    expect(ids(sortBookmarks(list, "newest"))).toEqual(["1", "2", "3"]);
+    expect(ids(sortBookmarks(list, "title"))).toEqual(["2", "1", "3"]);
+    expect(ids(list)).toEqual(["1", "2", "3"]);
   });
 });

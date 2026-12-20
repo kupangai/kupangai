@@ -57,3 +57,43 @@ export function computeInsights(
     olderThan2y,
   };
 }
+
+// --- Drill-down (Browse view) ---
+
+export type BrowseFilter =
+  | { kind: "older2y" }
+  | { kind: "recent30" }
+  | { kind: "folder"; path: string }
+  | { kind: "domain"; domain: string };
+
+export type BrowseSort = "oldest" | "newest" | "title";
+
+/** The bookmarks behind an insight, using the same rules as computeInsights. */
+export function filterBookmarks(
+  bookmarks: FlatBookmark[],
+  filter: BrowseFilter,
+  now: number = Date.now(),
+): FlatBookmark[] {
+  switch (filter.kind) {
+    case "older2y":
+      return bookmarks.filter((b) => !!b.dateAdded && now - b.dateAdded > 730 * DAY_MS);
+    case "recent30":
+      return bookmarks.filter((b) => !!b.dateAdded && now - b.dateAdded <= 30 * DAY_MS);
+    case "folder":
+      return bookmarks.filter((b) => b.parentPath === filter.path);
+    case "domain":
+      return bookmarks.filter((b) => domainOf(b.url) === filter.domain);
+  }
+}
+
+export function sortBookmarks(list: FlatBookmark[], sort: BrowseSort): FlatBookmark[] {
+  const out = [...list];
+  if (sort === "title") {
+    out.sort((a, b) => a.title.localeCompare(b.title) || a.url.localeCompare(b.url));
+  } else {
+    // Bookmarks without a date always go last
+    const key = (b: FlatBookmark) => b.dateAdded ?? (sort === "oldest" ? Infinity : -Infinity);
+    out.sort((a, b) => (sort === "oldest" ? key(a) - key(b) : key(b) - key(a)));
+  }
+  return out;
+}
