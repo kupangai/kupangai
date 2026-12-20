@@ -10,6 +10,7 @@
   import type { ProviderConfig } from "~/lib/ai/types";
   import BrowseView from "~/components/BrowseView.svelte";
   import type { BrowseFilter } from "~/lib/bookmarks/insights";
+  import { uiStateStorage } from "~/lib/storage/ui-state";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -165,6 +166,22 @@
   const daysSince = (ts: number | null) => (ts ? Math.floor((Date.now() - ts) / 86_400_000) : null);
   let stats = $state<DashboardStats | null>(null);
   let browse = $state<BrowseFilter | null>(null);
+
+  // Restore where the user was (tab and Browse drill-down) and keep it saved
+  const TABS: Tab[] = ["dashboard", "organize", "health", "duplicates", "notes", "tags"];
+  const BROWSE_KINDS = ["older2y", "recent30", "folder", "domain"];
+  let uiRestored = $state(false);
+  uiStateStorage.get().then((saved) => {
+    if (saved) {
+      if (TABS.includes(saved.tab as Tab)) activeTab = saved.tab as Tab;
+      if (saved.browse && BROWSE_KINDS.includes(saved.browse.kind)) browse = saved.browse;
+    }
+    uiRestored = true;
+  });
+  $effect(() => {
+    if (!uiRestored) return;
+    uiStateStorage.set({ tab: activeTab, browse: $state.snapshot(browse) });
+  });
 
   async function loadDashboard() {
     const res = await sendMessage({ type: "get-dashboard-stats" });
