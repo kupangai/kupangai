@@ -7,6 +7,7 @@
   import SearchOverlay from "~/components/SearchOverlay.svelte";
   import { storage } from "wxt/utils/storage";
   import { settingsStorage } from "~/lib/storage/settings";
+  import type { ProviderConfig } from "~/lib/ai/types";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -34,26 +35,40 @@
   let statusesLoaded = $state(false);
   let deadLinks = $state<number | null>(null);
   let duplicateGroupCount = $state<number | null>(null);
-  const countDead = (op: HealthOperation) =>
-    op.status === "done" || op.results.length > 0
-      ? op.results.filter((r) => r.status === "broken" || r.status === "error").length
-      : null;
-  const countDuplicates = (op: DuplicatesOperation) =>
-    op.status === "done" || op.groups.length > 0 ? op.groups.length : null;
+  let softIssues = $state(0);
+  let healthAt = $state<number | null>(null);
+  let duplicatesAt = $state<number | null>(null);
+  function applyHealth(op: HealthOperation) {
+    const known = op.status === "done" || op.results.length > 0;
+    deadLinks = known ? op.results.filter((r) => r.status === "broken" || r.status === "error").length : null;
+    softIssues = known ? op.results.filter((r) => r.status === "redirect" || r.status === "timeout").length : 0;
+    healthAt = op.completedAt ?? null;
+  }
+  function applyDuplicates(op: DuplicatesOperation) {
+    duplicateGroupCount = op.status === "done" || op.groups.length > 0 ? op.groups.length : null;
+    duplicatesAt = op.completedAt ?? null;
+  }
   let notesStatus = $state<NotesOperation["status"]>("idle");
   let tagsStatus = $state<TagsOperation["status"]>("idle");
   let duplicatesStatus = $state<DuplicatesOperation["status"]>("idle");
   let cleanOp = $state<CleanFoldersOperation>({ status: "idle", progress: null, removedCount: 0, error: null });
   let mergeOp = $state<MergeFoldersOperation>({ status: "idle", progress: null, mergedCount: 0, error: null });
   let retryQueueCount = $state(0);
-  let hasProvider = $state(true);
-  settingsStorage.get().then((c) => { hasProvider = !!c; });
-  storage.watch("local:providerConfig", (c) => { hasProvider = !!c; });
+  let provider = $state<ProviderConfig | null | undefined>(undefined);
+  let hasProvider = $derived(provider !== null);
+  settingsStorage.get().then((c) => { provider = c; });
+  storage.watch<ProviderConfig>("local:providerConfig", (c) => { provider = c; });
+  const providerLabel = $derived.by(() => {
+    if (!provider) return "";
+    let host = provider.baseUrl;
+    try { host = new URL(provider.baseUrl).host; } catch {}
+    return `${host} · ${provider.model}`;
+  });
 
-  const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; deadLinks = countDead(op); });
+  const unwatchHealth = healthOp.watch((op) => { healthStatus = op.status; applyHealth(op); });
   const unwatchNotes = notesOp.watch((op) => { notesStatus = op.status; });
   const unwatchTags = tagsOp.watch((op) => { tagsStatus = op.status; });
-  const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; duplicateGroupCount = countDuplicates(op); });
+  const unwatchDuplicates = duplicatesOp.watch((op) => { duplicatesStatus = op.status; applyDuplicates(op); });
   const unwatchClean = cleanFoldersOp.watch((op) => { cleanOp = op; });
   const unwatchMerge = mergeFoldersOp.watch((op) => { mergeOp = op; });
   const unwatchRetry = autoOrganizeRetryQueue.watch((q) => { retryQueueCount = q.length; });
@@ -68,10 +83,10 @@
       sendMessage({ type: "get-merge-folders-status" }),
       sendMessage({ type: "get-auto-organize-retry-queue" }),
     ]);
-    if (h.ok && "data" in h) { healthStatus = (h.data as HealthOperation).status; deadLinks = countDead(h.data as HealthOperation); }
+    if (h.ok && "data" in h) { healthStatus = (h.data as HealthOperation).status; applyHealth(h.data as HealthOperation); }
     if (n.ok && "data" in n) notesStatus = (n.data as NotesOperation).status;
     if (t.ok && "data" in t) tagsStatus = (t.data as TagsOperation).status;
-    if (d.ok && "data" in d) { duplicatesStatus = (d.data as DuplicatesOperation).status; duplicateGroupCount = countDuplicates(d.data as DuplicatesOperation); }
+    if (d.ok && "data" in d) { duplicatesStatus = (d.data as DuplicatesOperation).status; applyDuplicates(d.data as DuplicatesOperation); }
     if (cf.ok && "data" in cf) cleanOp = cf.data as CleanFoldersOperation;
     if (mf.ok && "data" in mf) mergeOp = mf.data as MergeFoldersOperation;
     if (rq.ok && "data" in rq) retryQueueCount = (rq.data as { count: number }).count;
@@ -135,7 +150,17 @@
     uncategorized: number;
     emptyFolders: number;
     duplicateFolders: number;
+    topFolders: { path: string; count: number }[];
+    largeFolders: number;
+    topDomains: { domain: string; count: number }[];
+    addedLast30d: number;
+    olderThan2y: number;
+    notesCount: number;
+    tagsCount: number;
+    autoLast7d: number;
   }
+  const STALE_DAYS = 30;
+  const daysSince = (ts: number | null) => (ts ? Math.floor((Date.now() - ts) / 86_400_000) : null);
   let stats = $state<DashboardStats | null>(null);
 
   async function loadDashboard() {
@@ -379,7 +404,13 @@
             {@const canAct = cleanOp.status === "idle" && mergeOp.status === "idle" && !pendingConfirm}
             {@const needsHealthCheck = statusesLoaded && deadLinks === null && (healthStatus === "idle" || healthStatus === "error")}
             {@const needsDuplicateScan = statusesLoaded && duplicateGroupCount === null && (duplicatesStatus === "idle" || duplicatesStatus === "error")}
+            {@const healthDays = daysSince(healthAt)}
+            {@const duplicatesDays = daysSince(duplicatesAt)}
+            {@const healthStale = !needsHealthCheck && healthDays !== null && healthDays >= STALE_DAYS}
+            {@const duplicatesStale = !needsDuplicateScan && duplicatesDays !== null && duplicatesDays >= STALE_DAYS}
+            {@const aiFailed = orgOp.status === "error" || notesStatus === "error" || tagsStatus === "error"}
             {@const hasItems =
+              aiFailed || softIssues > 0 || healthStale || duplicatesStale ||
               needsHealthCheck || needsDuplicateScan ||
               stats.uncategorized > 0 || (deadLinks ?? 0) > 0 || (duplicateGroupCount ?? 0) > 0 ||
               (canAct && (stats.emptyFolders > 0 || stats.duplicateFolders > 0))}
@@ -388,6 +419,9 @@
             </h2>
             {#if hasItems}
               <div class="space-y-2">
+                {#if aiFailed}
+                  {@render attentionRow(t("dashboard.attention.aiFailed"), t("header.settings"), () => browser.runtime.openOptionsPage())}
+                {/if}
                 {#if stats.uncategorized > 0}
                   {@render attentionRow(t("dashboard.attention.uncategorized", { count: stats.uncategorized }), t("dashboard.attention.organize"), () => (activeTab = "organize"))}
                 {/if}
@@ -396,6 +430,15 @@
                 {/if}
                 {#if (duplicateGroupCount ?? 0) > 0}
                   {@render attentionRow(t("dashboard.attention.duplicates", { count: duplicateGroupCount ?? 0 }), t("dashboard.attention.review"), () => (activeTab = "duplicates"))}
+                {/if}
+                {#if softIssues > 0}
+                  {@render attentionRow(t("dashboard.attention.softIssues", { count: softIssues }), t("dashboard.attention.review"), () => (activeTab = "health"))}
+                {/if}
+                {#if healthStale}
+                  {@render attentionRow(t("dashboard.attention.healthStale", { count: healthDays ?? 0 }), t("dashboard.attention.runCheck"), startHealthCheck)}
+                {/if}
+                {#if duplicatesStale}
+                  {@render attentionRow(t("dashboard.attention.duplicatesStale", { count: duplicatesDays ?? 0 }), t("dashboard.attention.scan"), startDuplicateScan)}
                 {/if}
                 {#if needsHealthCheck}
                   {@render attentionRow(t("dashboard.attention.neverChecked"), t("dashboard.attention.runCheck"), startHealthCheck)}
@@ -550,6 +593,96 @@
                 {t("dashboard.openSettings")}
               </button>
             </EmptyState>
+          {/if}
+
+          {#if stats}
+            <details class="group rounded-md border border-gray-200 dark:border-gray-700">
+              <summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                {t("dashboard.insights")}
+              </summary>
+              <div class="px-3 pb-3 space-y-4 text-xs text-gray-700 dark:text-gray-300">
+                {#snippet sectionTitle(label: string)}
+                  <p class="mb-1 font-semibold text-gray-500 dark:text-gray-400">{label}</p>
+                {/snippet}
+                {#snippet coverageRow(label: string, done: number, tab: Tab, locked: boolean)}
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span>{label} {#if locked}<ProBadge />{/if}</span>
+                      <span class="flex items-center gap-2">
+                        <span class="tabular-nums">{done} / {stats?.bookmarks ?? 0}</span>
+                        {#if done < (stats?.bookmarks ?? 0)}
+                          <button class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline" onclick={() => (activeTab = tab)}>
+                            {t("dashboard.insights.generate")}
+                          </button>
+                        {/if}
+                      </span>
+                    </div>
+                    <div class="h-1.5 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                      <div class="h-full bg-indigo-500" style="width: {stats && stats.bookmarks ? Math.min(100, (done / stats.bookmarks) * 100) : 0}%"></div>
+                    </div>
+                  </div>
+                {/snippet}
+
+                {#if provider}
+                  <div>
+                    {@render sectionTitle(t("dashboard.insights.ai"))}
+                    <p class="truncate" title={providerLabel}>{providerLabel}</p>
+                  </div>
+                {/if}
+
+                <div class="space-y-2">
+                  {@render sectionTitle(t("dashboard.insights.coverage"))}
+                  {@render coverageRow(t("tab.notes"), stats.notesCount, "notes", !isPro)}
+                  {@render coverageRow(t("tab.tags"), stats.tagsCount, "tags", !isPro)}
+                </div>
+
+                <div>
+                  {@render sectionTitle(t("dashboard.insights.activity"))}
+                  <p>
+                    {stats.autoLast7d > 0
+                      ? t("dashboard.insights.autoWeek", { count: stats.autoLast7d })
+                      : t("dashboard.insights.noActivity")}
+                  </p>
+                </div>
+
+                <div>
+                  {@render sectionTitle(t("dashboard.insights.age"))}
+                  <p>{t("dashboard.insights.added30", { count: stats.addedLast30d })}</p>
+                  <p>{t("dashboard.insights.older2y", { count: stats.olderThan2y })}</p>
+                </div>
+
+                {#if stats.topFolders.length > 0}
+                  <div>
+                    {@render sectionTitle(t("dashboard.insights.largestFolders"))}
+                    <ul class="space-y-0.5">
+                      {#each stats.topFolders as f}
+                        <li class="flex justify-between gap-2">
+                          <span class="truncate" title={f.path}>{f.path}</span>
+                          <span class="tabular-nums text-gray-500 dark:text-gray-400">{f.count}</span>
+                        </li>
+                      {/each}
+                    </ul>
+                    {#if stats.largeFolders > 0}
+                      <p class="mt-1 text-amber-600 dark:text-amber-400">{t("dashboard.insights.largeFolders", { count: stats.largeFolders })}</p>
+                    {/if}
+                  </div>
+                {/if}
+
+                {#if stats.topDomains.length > 0}
+                  <div>
+                    {@render sectionTitle(t("dashboard.insights.topDomains"))}
+                    <ul class="space-y-0.5">
+                      {#each stats.topDomains as d}
+                        <li class="flex justify-between gap-2">
+                          <span class="truncate">{d.domain}</span>
+                          <span class="tabular-nums text-gray-500 dark:text-gray-400">{d.count}</span>
+                        </li>
+                      {/each}
+                    </ul>
+                  </div>
+                {/if}
+              </div>
+            </details>
           {/if}
         </div>
       {:else if activeTab === "organize"}

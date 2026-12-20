@@ -15,6 +15,7 @@ import {
 import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt, buildTagsPrompt } from "~/lib/prompts";
 import { checkBookmarks, checkWayback } from "~/lib/bookmarks/health";
 import { findDuplicates } from "~/lib/bookmarks/duplicates";
+import { computeInsights } from "~/lib/bookmarks/insights";
 import { healthCheckSettingsStorage } from "~/lib/storage/settings";
 import { historyStorage } from "~/lib/storage/history";
 import { notesStorage } from "~/lib/storage/notes";
@@ -496,6 +497,7 @@ async function runHealthCheckInBackground() {
       results: serialized,
       error: null,
       startedAt: null,
+      completedAt: Date.now(),
     });
 
     // Second pass: fetch Wayback URLs for broken/error bookmarks
@@ -928,6 +930,7 @@ async function runDuplicatesScanInBackground() {
       deleteProgress: null,
       error: null,
       startedAt: null,
+      completedAt: Date.now(),
     });
   } catch (e) {
     if (!isAborted("duplicates")) {
@@ -1284,6 +1287,8 @@ async function handleMessage(
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
+        const [notes, tags] = await Promise.all([notesStorage.getAll(), tagStorage.getAll()]);
+        const ids = new Set(bookmarks.map((b) => b.id));
         return {
           ok: true,
           data: {
@@ -1292,6 +1297,12 @@ async function handleMessage(
             uncategorized: getUncategorizedBookmarks(bookmarks, tree).length,
             emptyFolders: findEmptyFolders(tree).length,
             duplicateFolders: (await collectAllDuplicateFolderMerges(tree)).length,
+            ...computeInsights(bookmarks),
+            notesCount: Object.keys(notes).filter((id) => ids.has(id) && notes[id]).length,
+            tagsCount: Object.keys(tags).filter((id) => ids.has(id) && tags[id]?.length).length,
+            autoLast7d: (await historyStorage.getAll()).filter(
+              (e) => e.auto && Date.now() - e.timestamp <= 7 * 24 * 60 * 60 * 1000,
+            ).length,
           },
         };
       } catch (e) {

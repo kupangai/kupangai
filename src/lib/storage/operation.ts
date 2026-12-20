@@ -84,6 +84,8 @@ export interface HealthOperation {
   results: HealthItem[];
   error: string | null;
   startedAt: number | null;
+  /** When the last scan finished; kept across later state changes. */
+  completedAt?: number | null;
 }
 
 const HEALTH_KEY = "local:health-operation";
@@ -102,7 +104,12 @@ export const healthOp = {
     return (await storage.getItem<HealthOperation>(HEALTH_KEY)) ?? HEALTH_IDLE;
   },
   async set(op: HealthOperation): Promise<void> {
-    await storage.setItem(HEALTH_KEY, op);
+    // Preserve the last completion time unless the caller sets it explicitly
+    const completedAt =
+      op.completedAt !== undefined
+        ? op.completedAt
+        : ((await storage.getItem<HealthOperation>(HEALTH_KEY))?.completedAt ?? null);
+    await storage.setItem(HEALTH_KEY, { ...op, completedAt });
   },
   async reset(): Promise<void> {
     await storage.setItem(HEALTH_KEY, HEALTH_IDLE);
@@ -217,6 +224,7 @@ export interface DuplicatesOperation {
   deleteProgress: SimpleProgress | null;
   error: string | null;
   startedAt: number | null;
+  completedAt?: number | null;
 }
 
 const DUPLICATES_KEY = "local:duplicates-operation";
@@ -234,7 +242,12 @@ export const duplicatesOp = {
     return (await storage.getItem<DuplicatesOperation>(DUPLICATES_KEY)) ?? DUPLICATES_IDLE;
   },
   async set(op: DuplicatesOperation): Promise<void> {
-    await storage.setItem(DUPLICATES_KEY, op);
+    // Preserve the last completion time unless the caller sets it explicitly
+    const completedAt =
+      op.completedAt !== undefined
+        ? op.completedAt
+        : ((await storage.getItem<DuplicatesOperation>(DUPLICATES_KEY))?.completedAt ?? null);
+    await storage.setItem(DUPLICATES_KEY, { ...op, completedAt });
   },
   async reset(): Promise<void> {
     await storage.setItem(DUPLICATES_KEY, DUPLICATES_IDLE);
