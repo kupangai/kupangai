@@ -125,3 +125,18 @@ html.sidepanel .fill-list {
   min-height: 0;
   max-height: none;
 }
+
+/* The browser already shows the extension name above the side panel/sidebar,
+   so skip the in-app header there and show the search/settings icons at the
+   end of the tab row instead. */
+.sidepanel-only {
+  display: none;
+}
+
+html.sidepanel .app-header {
+  display: none;
+}
+
+html.sidepanel .sidepanel-only {
+  display: flex;
+}

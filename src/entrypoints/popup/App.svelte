@@ -193,39 +193,43 @@
   loadAllStatuses();
 </script>
 
+{#snippet headerActions(cls: string)}
+    <button
+      onclick={() => (searchOpen = !searchOpen)}
+      class="p-1 rounded transition-colors {cls}"
+      title={t("header.search")}
+    >
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+    </button>
+    <button
+      onclick={() => browser.runtime.openOptionsPage()}
+      class="p-1 rounded transition-colors {cls}"
+      title={t("header.settings")}
+    >
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+        />
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+        />
+      </svg>
+    </button>
+{/snippet}
+
 <div class="app-root w-full min-h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex flex-col">
-  <header class="bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
-    <h1 class="text-xl font-semibold">Kupangai</h1>
+  <header class="app-header bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 flex items-center justify-between">
+    <h1 class="app-title text-xl font-semibold">Kupangai</h1>
     <div class="flex items-center gap-1">
-      <button
-        onclick={() => (searchOpen = !searchOpen)}
-        class="p-1 rounded hover:bg-indigo-500 transition-colors"
-        title={t("header.search")}
-      >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-      </button>
-      <button
-        onclick={() => browser.runtime.openOptionsPage()}
-        class="p-1 rounded hover:bg-indigo-500 transition-colors"
-        title={t("header.settings")}
-      >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-          />
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-          />
-        </svg>
-      </button>
+      {@render headerActions("hover:bg-indigo-500")}
     </div>
   </header>
 
@@ -281,6 +285,9 @@
           {/if}
         </button>
       {/each}
+      <div class="sidepanel-only items-center gap-0.5 px-1 text-gray-500 dark:text-gray-400">
+        {@render headerActions("hover:bg-gray-100 dark:hover:bg-gray-800")}
+      </div>
     </nav>
 
     <main class="flex-1 min-h-0 p-4 overflow-y-auto">
