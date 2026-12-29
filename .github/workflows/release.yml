@@ -12,8 +12,8 @@ jobs:
     name: Build & Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
       - run: npm ci
 
       - name: Verify package.json version matches the tag
@@ -24,6 +24,12 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $actual. Use the release skill (or bump package.json) before tagging."
             exit 1
           fi
+
+      - name: Type check and test
+        run: |
+          npx wxt prepare
+          npx svelte-check --tsconfig ./tsconfig.json
+          npx vitest run
 
       - name: Build and zip Chrome extension
         run: npx wxt zip
@@ -40,9 +46,62 @@ jobs:
         env:
           POLAR_ORG_ID: ${{ vars.POLAR_ORG_ID }}
 
+      - name: Pass the zips to the store submission
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: store-zips
+          path: .output/*.zip
+          # .output is a hidden directory
+          include-hidden-files: true
+          if-no-files-found: error
+
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
           files: |
             .output/*.zip
+
+  # One job per store, so that a failed store can be re-run on its own
+  submit:
+    name: Submit to ${{ matrix.store }}
+    needs: release
+    runs-on: ubuntu-latest
+    # Holds the store credentials (see docs/publishing.md)
+    environment: stores
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
+      - run: npm ci
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: store-zips
+          path: .output
+
+      - name: Submit to the Chrome Web Store
+        if: matrix.store == 'chrome'
+        run: npx --no-install wxt submit --chrome-zip .output/*-chrome.zip
+        env:
+          CHROME_API_VERSION: v2
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+
+      - name: Submit to Firefox Add-ons
+        if: matrix.store == 'firefox'
+        run: |
+          npx --no-install wxt submit \
+            --firefox-zip .output/*-firefox.zip \
+            --firefox-sources-zip .output/*-sources.zip
+        env:
+          FIREFOX_EXTENSION_ID: kupangai@kupang.ai
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}

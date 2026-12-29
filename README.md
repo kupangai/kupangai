@@ -165,8 +165,11 @@ Required by addons.mozilla.org reviewers, and handy for anyone verifying a relea
 
 ```sh
 npm ci
-npx wxt zip --browser firefox   # output in .output/ (also writes the sources zip)
+# POLAR_ORG_ID is the public ID that release builds embed for license checks
+POLAR_ORG_ID=47fd888d-a311-4a36-a2e7-0f23f6d21b5d npx wxt zip --browser firefox   # output in .output/ (also writes the sources zip)
 ```
+
+The sources zip has no git history, so a build made from it shows `dev` instead of the commit hash on the options page. That is the only expected difference from the released build.
 
 `POLAR_ORG_ID` (optional) sets the Polar organization used to validate license keys; without it, license validation is disabled. No other environment variables are needed.
 

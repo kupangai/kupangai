@@ -26,16 +26,17 @@ The release workflow (`.github/workflows/release.yml`) triggers on `v*` tags. Th
 
 5. **Tag** the commit: `git tag vX.Y.Z`.
 
-6. **Ask before pushing.** Pushing the tag publishes a GitHub release and triggers the store-ready builds, so get explicit confirmation first. Then:
+6. **Ask before pushing.** Pushing the tag publishes a GitHub release **and submits the version to the Chrome Web Store and Firefox Add-ons** for review, so get explicit confirmation first. Then:
    ```
    git push origin main
    git push origin vX.Y.Z
    ```
 
-7. **Report** the tag, the commit, and the Actions run to watch (`gh run list --workflow Release --limit 1`). Remind the user that the release notes are auto-generated and that the Safari build is not part of the release.
+7. **Report** the tag, the commit, and the Actions run to watch (`gh run list --workflow Release --limit 1`). Remind the user that each store reviews the submission before it goes live, that Edge is not submitted automatically, that the release notes are auto-generated and that the Safari build is not part of the release.
 
 ## Notes
 
 - Never move or delete a pushed tag without the user asking; cut a new patch version instead.
 - If the user only wants to align `package.json` with an existing tag, do steps 3–4 and skip the tag and tag push.
+- If only a `Submit to …` job failed, fix the cause and re-run that job (`gh run rerun <run-id> --failed`); do not re-tag.
 - If the workflow fails its version check, the tag was pushed with a stale `package.json`. Delete the tag only with the user's approval, bump the version, and re-tag.

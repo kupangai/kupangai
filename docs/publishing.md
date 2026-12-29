@@ -80,6 +80,24 @@ Same as Chrome: https://partner.microsoft.com/dashboard/microsoftedge → new ex
 
 > Kupangai needs a user-supplied AI endpoint to exercise organization. To test without an API key, run a local OpenAI-compatible server (e.g. Ollama at `http://localhost:11434/v1`), open Settings, choose "OpenAI-Compatible", enter that URL and a model name, then use Organize → "Organize uncategorized". Health check, duplicate detection and search work without any AI provider. Pro features need a license key from https://kupang.ai; all code is in the package and nothing is loaded remotely. The `<all_urls>` permission is used only by the health check (HEAD/GET requests to the user's own bookmarked URLs).
 
-## Automating later
+## Automated submission
 
-`wxt submit` can upload to all three stores using API credentials stored as GitHub secrets. The first submission to each store must be done by hand.
+Pushing a `v*` tag makes the release workflow submit the Chrome and Firefox zips with `wxt submit`. Each store still reviews the version before it goes live. The first submission to a store must be done by hand, and Edge is still uploaded by hand.
+
+### One-time setup
+
+1. In the GitHub repository, under **Settings → Environments**, create `stores`. Under **Deployment branches and tags**, allow only tags matching `v*`. Optionally add yourself as a required reviewer to approve each submission.
+2. Chrome: in Google Cloud, enable the **Chrome Web Store API**, create a service account and download a JSON key. In the Web Store developer dashboard, under **Account**, add the service account's email.
+3. Firefox: create API credentials at https://addons.mozilla.org/developers/addon/api/key/.
+4. Add to the `stores` environment:
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `CHROME_EXTENSION_ID` | Item ID in the developer dashboard |
+| Variable | `CHROME_PUBLISHER_ID` | Publisher ID in the developer dashboard |
+| Secret | `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` | `client_email` from the JSON key |
+| Secret | `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` | `private_key` from the JSON key |
+| Secret | `FIREFOX_JWT_ISSUER` | JWT issuer |
+| Secret | `FIREFOX_JWT_SECRET` | JWT secret |
+
+To check credentials without uploading, export the same names as environment variables (plus `CHROME_API_VERSION=v2` and `FIREFOX_EXTENSION_ID=kupangai@kupang.ai`) and run `npx wxt submit --dry-run` with the `--chrome-zip`, `--firefox-zip` and `--firefox-sources-zip` options.

@@ -13,6 +13,11 @@ function git(cmd: string): string {
 export default defineConfig({
   srcDir: "src",
   modules: ["@wxt-dev/module-svelte"],
+  zip: {
+    // The sources zip goes to Mozilla and is built from the folder, not from git,
+    // so ignored local files have to be excluded here too
+    excludeSources: ["mise.local.toml", "screenshots-out/**", "store-screenshots/**", "test-results/**", "playwright-report/**"],
+  },
   vite: () => ({
     plugins: [tailwindcss()],
     define: {
