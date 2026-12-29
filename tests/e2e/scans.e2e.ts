@@ -49,3 +49,19 @@ test("duplicate scan finds an exact duplicate and the dashboard reports it", asy
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText("1 group of duplicate bookmarks")).toBeVisible();
 });
+
+test("the Notes tab shows a running generation without asking to load bookmarks", async ({ openPopup }) => {
+  const page = await openPopup();
+  await seedBookmarks(page, { uncategorized: [{ title: "One", url: "https://example.com/1" }] });
+  await page.evaluate(() =>
+    chrome.storage.local.set({
+      "notes-operation": { status: "running", progress: null, generatedCount: 0, error: null, startedAt: Date.now() },
+    }),
+  );
+  await page.reload();
+
+  await page.getByRole("button", { name: /^Notes/ }).click();
+  await expect(page.getByText("One", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load Bookmarks" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+});

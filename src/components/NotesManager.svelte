@@ -34,14 +34,21 @@
 
   const unwatch = notesOp.watch((v) => {
     genOp = v;
+    showRunningOperation();
     if (v.status === "done" && viewState === "done") {
       loadBookmarks();
     }
   });
 
+  /** A generation already under way is shown right away, without "Load Bookmarks". */
+  function showRunningOperation() {
+    if (genOp.status === "running" && viewState === "idle") loadBookmarks();
+  }
+
   async function loadGenStatus() {
     const res = await sendMessage({ type: "get-notes-status" });
     if (res.ok && "data" in res) genOp = res.data as NotesOperation;
+    showRunningOperation();
   }
 
   async function loadBookmarks() {
@@ -276,14 +283,16 @@
       {/if}
     </div>
 
-    <button
-      onclick={() => {
-        viewState = "idle";
-        bookmarks = [];
-      }}
-      class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-    >
-      {t("common.back")}
-    </button>
+    {#if !isGenerating}
+      <button
+        onclick={() => {
+          viewState = "idle";
+          bookmarks = [];
+        }}
+        class="w-full px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+      >
+        {t("common.back")}
+      </button>
+    {/if}
   {/if}
 </div>
