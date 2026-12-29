@@ -45,8 +45,11 @@
     loading = false;
   }
 
+  let pendingRemovalId = $state<string | null>(null);
+
   async function selectTag(tag: string) {
     selectedTag = tag;
+    pendingRemovalId = null;
     visibleBookmarkCount = PAGE_SIZE;
     const bookmarkIds = await tagStorage.getBookmarksByTag(tag);
     const results: BookmarkWithTags[] = [];
@@ -69,6 +72,7 @@
   }
 
   async function removeTagFromBookmark(bookmarkId: string, tag: string) {
+    pendingRemovalId = null;
     await tagStorage.removeTag(bookmarkId, tag);
     bookmarksForTag = bookmarksForTag.filter((b) => b.id !== bookmarkId);
     allTags = await tagStorage.getAllTags();
@@ -134,12 +138,20 @@
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{bookmark.url}</p>
           </div>
           <button
-            onclick={() => removeTagFromBookmark(bookmark.id, selectedTag!)}
+            onclick={() => (pendingRemovalId = bookmark.id)}
             class="shrink-0 text-[10px] text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
           >
-            {t("common.remove")}
+            {t("tags.remove")}
           </button>
         </div>
+        {#if pendingRemovalId === bookmark.id}
+          <ConfirmBar
+            message={t("tags.confirm.remove", { tag: selectedTag })}
+            confirmLabel={t("tags.remove")}
+            onconfirm={() => removeTagFromBookmark(bookmark.id, selectedTag!)}
+            oncancel={() => (pendingRemovalId = null)}
+          />
+        {/if}
       {/each}
       {#if bookmarksForTag.length === 0}
         <EmptyState variant="empty" title={t("tags.noneForTag")} />

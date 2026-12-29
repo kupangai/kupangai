@@ -335,6 +335,7 @@ export const en = {
   "tab.organize": "Organize",
   "tab.tags": "Tags",
   "tags.all": "All tags",
+  "tags.confirm.remove": "Remove the tag \"{tag}\" from this bookmark? The bookmark itself is kept.",
   "tags.confirm.regenerate": "Regenerate tags for all your bookmarks? Existing tags, including any you added or removed yourself, will be replaced.",
   "tags.empty": "No tags yet. Click \"AI Generate\" to automatically tag your bookmarks.",
   "tags.generate": "AI Generate",
@@ -345,6 +346,7 @@ export const en = {
   "tags.regenerate": "Regenerate all",
   "tags.regenerateLabel": "Regenerate",
   "tags.regenerateTitle": "Replace every tag with freshly generated ones, e.g. after changing the language",
+  "tags.remove": "Remove tag",
   "tags.showMore": "Show more tags ({count} remaining)",
   "tags.tagLabel": "Tag:",
 } satisfies Record<string, Message>;

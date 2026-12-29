@@ -335,6 +335,7 @@ export const fr: Record<MessageKey, Message> = {
   "tab.organize": "Organiser",
   "tab.tags": "Tags",
   "tags.all": "Tous les tags",
+  "tags.confirm.remove": "Retirer le tag « {tag} » de ce favori ? Le favori lui-même est conservé.",
   "tags.confirm.regenerate": "Régénérer les tags de tous vos favoris ? Les tags existants, y compris ceux que vous avez ajoutés ou retirés, seront remplacés.",
   "tags.empty": "Aucun tag pour l'instant. Cliquez sur « Générer avec l'IA » pour taguer automatiquement vos favoris.",
   "tags.generate": "Générer avec l'IA",
@@ -345,6 +346,7 @@ export const fr: Record<MessageKey, Message> = {
   "tags.regenerate": "Tout régénérer",
   "tags.regenerateLabel": "Régénérer",
   "tags.regenerateTitle": "Remplacer tous les tags par des tags régénérés, par exemple après un changement de langue",
+  "tags.remove": "Retirer le tag",
   "tags.showMore": "Afficher plus de tags ({count} restants)",
   "tags.tagLabel": "Tag :",
 };

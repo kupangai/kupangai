@@ -140,6 +140,19 @@ test.describe("with a license", () => {
     await page.getByRole("button", { name: "AI Generate" }).click();
     await expect(page.getByText("Generated tags for 2 bookmarks")).toBeVisible();
     await expect(page.getByText("mock-tag").first()).toBeVisible();
+
+    // Removing a tag asks first, and never deletes the bookmark
+    await page.getByRole("button", { name: "mock-tag" }).click();
+    const remove = page.getByRole("button", { name: "Remove tag", exact: true });
+    await expect(remove).toHaveCount(2);
+    await remove.first().click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(remove).toHaveCount(2);
+    await remove.first().click();
+    // The confirm button comes right after the row it belongs to
+    await remove.nth(1).click();
+    await expect(remove).toHaveCount(1);
+    expect(await listBookmarks(page)).toHaveLength(2);
   });
 
   test("exports contain every bookmark with the documented columns", async ({ openPopup, mock }) => {
