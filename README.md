@@ -52,10 +52,7 @@ Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchas
 
 ## Installation
 
-- **Chrome / Edge / Vivaldi:** download `kupangai-<version>-chrome.zip` (or `-edge.zip`) from the [latest release](https://github.com/kupangai/kupangai/releases/latest), unzip it, open `chrome://extensions`, enable Developer mode and click "Load unpacked".
-- **Firefox:** release zips on GitHub are **not signed**, so Firefox refuses to install them permanently (it may report the file as "corrupt"). Use `about:debugging#/runtime/this-firefox` → "Load Temporary Add-on" (lasts until restart), or install from addons.mozilla.org once listed.
-
-Store listings are being prepared; see [docs/publishing.md](docs/publishing.md).
+Install Kupangai from the official browser stores: **[kupang.ai/#install](https://kupang.ai/#install)**.
 
 ## Getting Started
 
