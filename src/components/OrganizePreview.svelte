@@ -1,5 +1,9 @@
 <script lang="ts">
   import { t } from "~/lib/i18n/index.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import EmptyState from "~/components/ui/EmptyState.svelte";
+  import { matchesText } from "~/lib/selection";
+
   interface Suggestion {
     bookmarkId: string;
     bookmarkTitle: string;
@@ -21,16 +25,16 @@
   } = $props();
 
   let items: Suggestion[] = $state([]);
-  let selectAll = $state(true);
+  let query = $state("");
 
   $effect(() => {
     items = suggestions.map((s) => ({ ...s, selected: true }));
-    selectAll = true;
   });
 
-  function toggleAll() {
-    selectAll = !selectAll;
-    items = items.map((item) => ({ ...item, selected: selectAll }));
+  /** Only affects the moves matching the filter. */
+  function setMatching(value: boolean) {
+    const ids = new Set(matching.map((i) => i.bookmarkId));
+    items = items.map((item) => (ids.has(item.bookmarkId) ? { ...item, selected: value } : item));
   }
 
   function apply() {
@@ -44,7 +48,10 @@
 
   const PAGE_SIZE = 50;
   let visibleCount = $state(PAGE_SIZE);
-  let visibleItems = $derived(items.slice(0, visibleCount));
+  let matching = $derived(
+    items.filter((i) => matchesText(query, i.bookmarkTitle, i.bookmarkUrl, i.currentFolder, i.targetFolder)),
+  );
+  let visibleItems = $derived(matching.slice(0, visibleCount));
 </script>
 
 <div class="fill-root space-y-3">
@@ -52,22 +59,26 @@
     <p class="text-sm text-gray-600 dark:text-gray-400">
       {t("organize.selectedToMove", { selected: selectedCount, total: items.length })}
     </p>
-    <button
-      onclick={toggleAll}
-      class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
-    >
-      {selectAll ? t("organize.deselectAll") : t("organize.selectAll")}
-    </button>
+    <div class="flex gap-2 text-xs text-indigo-600 dark:text-indigo-400">
+      <button onclick={() => setMatching(true)} class="hover:underline">{t("organize.selectAll")}</button>
+      <button onclick={() => setMatching(false)} class="hover:underline">{t("list.unselectAll")}</button>
+    </div>
   </div>
 
+  <ListToolbar bind:query />
+
   <div class="fill-list max-h-[320px] overflow-y-auto space-y-1">
-    {#each visibleItems as item, i}
+    {#if matching.length === 0}
+      <EmptyState variant="empty" title={t("list.noMatch")} />
+    {/if}
+    {#each visibleItems as item (item.bookmarkId)}
       <label
         class="flex items-start gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
       >
         <input
           type="checkbox"
-          bind:checked={items[i]!.selected}
+          checked={item.selected}
+          onchange={() => (items = items.map((o) => (o.bookmarkId === item.bookmarkId ? { ...o, selected: !o.selected } : o)))}
           class="mt-0.5 rounded border-gray-300 dark:border-gray-600 text-indigo-600"
         />
         <div class="min-w-0 flex-1">
@@ -90,12 +101,12 @@
         </div>
       </label>
     {/each}
-    {#if visibleCount < items.length}
+    {#if visibleCount < matching.length}
       <button
         onclick={() => (visibleCount += PAGE_SIZE)}
         class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
       >
-        {t("common.showMore", { count: items.length - visibleCount })}
+        {t("common.showMore", { count: matching.length - visibleCount })}
       </button>
     {/if}
   </div>

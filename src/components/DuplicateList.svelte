@@ -5,6 +5,8 @@
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { matchesText, selectedAmong, toggleSelected } from "~/lib/selection";
   import { planDeletions, pruneGroups, type DuplicateType } from "~/lib/bookmarks/duplicates";
   import { toPlain } from "~/lib/plain";
   import ProBadge from "~/components/ui/ProBadge.svelte";
@@ -45,10 +47,21 @@
   type Filter = DuplicateType | "folder";
   let filter = $state<Filter | null>(null);
   let groupType = $derived(filter === "folder" ? undefined : (filter ?? undefined));
-  let shownGroups = $derived(filter === null ? op.groups : op.groups.filter((g) => g.type === filter));
+  let query = $state("");
+  let selected = $state<Set<string>>(new Set());
+  let typeGroups = $derived(filter === null ? op.groups : op.groups.filter((g) => g.type === filter));
+  // A group is kept whole, so that every copy stays in view
+  let shownGroups = $derived(
+    typeGroups.filter((g) => g.bookmarks.some((b) => matchesText(query, b.title, b.url, b.parentPath))),
+  );
   let visibleGroups = $derived(shownGroups.slice(0, visibleGroupCount));
   let visibleFolderGroupCount = $state(PAGE_SIZE);
-  let visibleFolderGroups = $derived(op.folderGroups.slice(0, visibleFolderGroupCount));
+  let shownFolderGroups = $derived(op.folderGroups.filter((g) => matchesText(query, g.name, g.parentPath)));
+  let visibleFolderGroups = $derived(shownFolderGroups.slice(0, visibleFolderGroupCount));
+  let ids = $derived(shownGroups.flatMap((g) => g.bookmarks.map((b) => b.id)));
+  let selectedIds = $derived(selectedAmong(selected, ids));
+  let emptiedGroups = $derived(op.groups.filter((g) => g.bookmarks.every((b) => selectedIds.includes(b.id))).length);
+  let narrowed = $derived(query.trim() !== "" || selectedIds.length > 0);
 
   let summary = $derived({
     exact: op.groups.filter((g) => g.type === "exact").length,
@@ -68,8 +81,19 @@
     await duplicatesOp.set(toPlain(op));
   }
 
+  async function deleteSelected() {
+    const doomed = selectedIds;
+    const res = await sendMessage({ type: "delete-bookmarks", ids: doomed });
+    if (res.ok) {
+      selected = new Set();
+      await removeFromResults(doomed);
+    }
+  }
+
   async function scan() {
     filter = null;
+    query = "";
+    selected = new Set();
     await sendMessage({ type: "run-duplicates-scan" });
   }
 
@@ -120,8 +144,7 @@
     await sendMessage({ type: "abort-operation", operation: "duplicates-delete" });
   }
 
-  function mergeFolderGroup(groupIndex: number) {
-    const group = op.folderGroups[groupIndex];
+  function mergeFolderGroup(group: DuplicateFolderGroupData) {
     const keepId = group.folders[0].id;
     const duplicateIds = group.folders.slice(1).map((f) => f.id);
     pendingConfirm = {
@@ -132,7 +155,7 @@
         pendingConfirm = null;
         const res = await sendMessage({ type: "merge-folder-group", keepId, duplicateIds });
         if (res.ok) {
-          op = { ...op, folderGroups: op.folderGroups.filter((_, i) => i !== groupIndex) };
+          op = { ...op, folderGroups: op.folderGroups.filter((g) => g.folders[0].id !== keepId) };
         }
       },
     };
@@ -296,12 +319,29 @@
       {:else}
         <button
           onclick={deleteAllDuplicates}
+          hidden={narrowed}
           class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
           {groupType ? t("duplicates.deleteTypeBtn", { type: t(`duplicates.type.${groupType}`) }) : t("duplicates.deleteAllBtn")}
         </button>
       {/if}
     {/if}
+
+    <ListToolbar
+      bind:query
+      bind:selected
+      ids={filter === "folder" ? null : ids}
+      disabled={isDeleting}
+      actions={[{
+        id: "delete",
+        label: t("common.delete"),
+        tone: "danger",
+        confirm: emptiedGroups > 0
+          ? t("duplicates.confirm.deleteSelectedAll", { count: selectedIds.length, groups: t("duplicates.groupCount", { count: emptiedGroups }) })
+          : t("list.confirmDelete", { count: selectedIds.length }),
+        run: deleteSelected,
+      }]}
+    />
 
     {#if filter !== "folder"}
     <div class="fill-list max-h-[300px] overflow-y-auto space-y-3">
@@ -326,6 +366,13 @@
                 ? 'border-t border-gray-100 dark:border-gray-700'
                 : ''}"
             >
+              <input
+                type="checkbox"
+                class="mt-1"
+                aria-label={t("list.selectOne", { title: bookmark.title || bookmark.url })}
+                checked={selected.has(bookmark.id)}
+                onchange={() => (selected = toggleSelected(selected, bookmark.id))}
+              />
               <div class="min-w-0 flex-1">
                 <p class="text-sm text-gray-900 dark:text-gray-100 truncate">
                   {bookmark.title}
@@ -351,7 +398,11 @@
         </div>
       {/each}
       {#if shownGroups.length === 0}
-        <EmptyState variant="success" title={t("duplicates.none")} />
+        {#if query}
+          <EmptyState variant="empty" title={t("list.noMatch")} />
+        {:else}
+          <EmptyState variant="success" title={t("duplicates.none")} />
+        {/if}
       {/if}
       {#if visibleGroupCount < shownGroups.length}
         <button
@@ -370,7 +421,7 @@
           <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
             {t("duplicates.foldersHeading", { count: op.folderGroups.length })}
           </h3>
-          {#if !isDeleting}
+          {#if !isDeleting && !query}
             <button
               onclick={mergeAllFolderGroups}
               class="text-[10px] font-medium text-purple-600 dark:text-purple-400 hover:underline"
@@ -381,7 +432,7 @@
         </div>
 
         <div class="max-h-[200px] overflow-y-auto space-y-3">
-          {#each visibleFolderGroups as group, fi}
+          {#each visibleFolderGroups as group}
             <div class="border border-purple-200 dark:border-purple-800 rounded-lg p-3">
               <div class="flex items-center justify-between mb-2">
                 <div>
@@ -392,7 +443,7 @@
                 </div>
                 {#if !isDeleting}
                   <button
-                    onclick={() => mergeFolderGroup(fi)}
+                    onclick={() => mergeFolderGroup(group)}
                     class="text-[10px] text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300"
                   >
                     {t("duplicates.mergeIntoFirst")}
@@ -423,12 +474,12 @@
               {/each}
             </div>
           {/each}
-          {#if visibleFolderGroupCount < op.folderGroups.length}
+          {#if visibleFolderGroupCount < shownFolderGroups.length}
             <button
               onclick={() => (visibleFolderGroupCount += PAGE_SIZE)}
               class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
             >
-              {t("duplicates.showMoreFolderGroups", { count: op.folderGroups.length - visibleFolderGroupCount })}
+              {t("duplicates.showMoreFolderGroups", { count: shownFolderGroups.length - visibleFolderGroupCount })}
             </button>
           {/if}
         </div>

@@ -3,6 +3,9 @@
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import { sendMessage } from "~/lib/messaging";
 
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { selectedAmong, toggleSelected } from "~/lib/selection";
+
   let { onclose }: { onclose: () => void } = $props();
 
   const PAGE_SIZE = 50;
@@ -11,6 +14,10 @@
   let visibleCount = $state(PAGE_SIZE);
   let visibleResults = $derived(results.slice(0, visibleCount));
   let loading = $state(false);
+  let selected = $state<Set<string>>(new Set());
+  let ids = $derived(results.map((r) => r.id));
+  let selectedIds = $derived(selectedAmong(selected, ids));
+  let busy = $state(false);
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   function handleInput() {
@@ -31,6 +38,22 @@
       visibleCount = PAGE_SIZE;
     }
     loading = false;
+  }
+
+  async function deleteSelected() {
+    busy = true;
+    await sendMessage({ type: "delete-bookmarks", ids: selectedIds });
+    selected = new Set();
+    await search();
+    busy = false;
+  }
+
+  async function moveSelected(target: { id: string; path: string }) {
+    busy = true;
+    await sendMessage({ type: "move-bookmarks", ids: selectedIds, targetFolderId: target.id, targetFolderPath: target.path });
+    selected = new Set();
+    await search();
+    busy = false;
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -75,17 +98,42 @@
         <div class="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
       </div>
     {:else if results.length > 0}
+      <div class="px-2 pb-2">
+        <ListToolbar
+          filterable={false}
+          bind:selected
+          {ids}
+          disabled={busy}
+          onmove={moveSelected}
+          actions={[{
+            id: "delete",
+            label: t("common.delete"),
+            tone: "danger",
+            confirm: t("list.confirmDelete", { count: selectedIds.length }),
+            run: deleteSelected,
+          }]}
+        />
+      </div>
       <div class="space-y-0.5">
-        {#each visibleResults as result}
+        {#each visibleResults as result (result.id)}
+          <div class="flex items-start gap-2 pl-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800">
+          <input
+            type="checkbox"
+            class="mt-3"
+            aria-label={t("list.selectOne", { title: result.title || result.url })}
+            checked={selected.has(result.id)}
+            onchange={() => (selected = toggleSelected(selected, result.id))}
+          />
           <a
             href={result.url}
             target="_blank"
             rel="noopener noreferrer"
-            class="block p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            class="block flex-1 min-w-0 p-2"
           >
             <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{result.title || result.url}</p>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{result.url}</p>
           </a>
+          </div>
         {/each}
         {#if visibleCount < results.length}
           <button

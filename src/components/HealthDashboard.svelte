@@ -6,6 +6,8 @@
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import { healthOp, type HealthOperation, type HealthItem } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { matchesText, selectedAmong, toggleSelected } from "~/lib/selection";
   import ProBadge from "~/components/ui/ProBadge.svelte";
   import { isPro as proActive } from "~/lib/license-state.svelte";
 
@@ -27,7 +29,10 @@
     startedAt: null,
   });
 
-  let filter = $state<"all" | "broken" | "redirect" | "timeout" | "error">("all");
+  type Filter = "all" | "broken" | "redirect" | "timeout" | "error" | "alive";
+  let filter = $state<Filter>("all");
+  let query = $state("");
+  let selected = $state<Set<string>>(new Set());
   let exporting = $state(false);
   let isPro = $derived(proActive());
 
@@ -47,11 +52,21 @@
     error: op.results.filter((r) => r.status === "error").length,
   });
 
-  let filteredResults = $derived(
+  let statusResults = $derived(
     filter === "all"
       ? op.results.filter((r) => r.status !== "alive")
       : op.results.filter((r) => r.status === filter),
   );
+  let filteredResults = $derived(
+    statusResults.filter((r) => matchesText(query, r.bookmarkTitle, r.bookmarkUrl, r.parentPath)),
+  );
+  let ids = $derived(filteredResults.map((r) => r.bookmarkId));
+  let selectedIds = $derived(selectedAmong(selected, ids));
+  let selectedArchivedIds = $derived(
+    filteredResults.filter((r) => r.waybackUrl && selected.has(r.bookmarkId)).map((r) => r.bookmarkId),
+  );
+  // The "delete/replace everything" buttons would ignore a text filter or a selection
+  let narrowed = $derived(query.trim() !== "" || selectedIds.length > 0);
 
   const PAGE_SIZE = 50;
   let visibleCount = $state(PAGE_SIZE);
@@ -60,6 +75,26 @@
   let archiveAvailableCount = $derived(
     op.results.filter((r) => r.waybackUrl).length,
   );
+
+  async function deleteSelected() {
+    const doomed = selectedIds;
+    const res = await sendMessage({ type: "delete-bookmarks", ids: doomed });
+    if (res.ok) {
+      op = { ...op, results: op.results.filter((r) => !doomed.includes(r.bookmarkId)) };
+      selected = new Set();
+    }
+  }
+
+  async function moveSelected(target: { id: string; path: string }) {
+    await sendMessage({ type: "move-bookmarks", ids: selectedIds, targetFolderId: target.id, targetFolderPath: target.path });
+    selected = new Set();
+  }
+
+  async function replaceSelected() {
+    const bookmarkIds = selectedArchivedIds;
+    selected = new Set();
+    await sendMessage({ type: "replace-all-with-archive", ids: bookmarkIds });
+  }
 
   async function runCheck() {
     // The background reports a refusal, so the answer isn't needed here
@@ -72,6 +107,8 @@
   }
 
   async function reset() {
+    query = "";
+    selected = new Set();
     await sendMessage({ type: "reset-health" });
   }
 
@@ -165,6 +202,11 @@
     error: "text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-900/30",
   };
 
+  $effect(() => {
+    void query;
+    visibleCount = PAGE_SIZE;
+  });
+
   loadStatus();
 </script>
 
@@ -234,21 +276,24 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between">
-      <div class="flex gap-1">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-1">
         {#each [
-          { id: "all" as const, label: t("health.filter.all") },
-          { id: "broken" as const, label: t("health.filter.broken") },
-          { id: "redirect" as const, label: t("health.filter.redirect") },
-          { id: "timeout" as const, label: t("health.filter.timeout") },
-        ] as f}
+          { id: "all" as const, label: t("health.filter.all"), count: summary.total - summary.alive },
+          { id: "broken" as const, label: t("health.filter.broken"), count: summary.broken },
+          { id: "redirect" as const, label: t("health.filter.redirect"), count: summary.redirect },
+          { id: "timeout" as const, label: t("health.filter.timeout"), count: summary.timeout },
+          { id: "error" as const, label: t("health.filter.error"), count: summary.error },
+          { id: "alive" as const, label: t("health.filter.alive"), count: summary.alive },
+        ] as f (f.id)}
           <button
             class="px-2 py-1 text-xs rounded {filter === f.id
               ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
               : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}"
-            onclick={() => { filter = f.id; visibleCount = PAGE_SIZE; }}
+            aria-pressed={filter === f.id}
+            onclick={() => { filter = f.id; visibleCount = PAGE_SIZE; pendingConfirm = null; }}
           >
-            {f.label}
+            {f.label} ({f.count})
           </button>
         {/each}
       </div>
@@ -316,9 +361,9 @@
         onconfirm={pendingConfirm.action}
         oncancel={() => (pendingConfirm = null)}
       />
-    {:else}
+    {:else if !narrowed}
       <div class="flex gap-2">
-        {#if deletableCount > 0}
+        {#if deletableCount > 0 && filter !== "alive" && statusResults.length > 0}
           <button
             onclick={filter === "all" ? deleteAllUnhealthy : deleteFiltered}
             class="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
@@ -339,10 +384,43 @@
       </div>
     {/if}
 
+    <ListToolbar
+      bind:query
+      bind:selected
+      {ids}
+      disabled={isBusy}
+      onmove={moveSelected}
+      actions={[
+        {
+          id: "delete",
+          label: t("common.delete"),
+          tone: "danger",
+          confirm: t("list.confirmDelete", { count: selectedIds.length }),
+          run: deleteSelected,
+        },
+        ...(selectedArchivedIds.length > 0
+          ? [{
+              id: "replace",
+              label: t("health.replaceAll", { count: selectedArchivedIds.length }),
+              confirm: t("health.confirm.replaceAll", { count: selectedArchivedIds.length }),
+              confirmLabel: t("health.replace"),
+              run: replaceSelected,
+            }]
+          : []),
+      ]}
+    />
+
     <div class="fill-list max-h-[280px] overflow-y-auto space-y-1">
-      {#each visibleResults as item}
+      {#each visibleResults as item (item.bookmarkId)}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           <div class="flex items-start justify-between gap-2">
+            <input
+              type="checkbox"
+              class="mt-1"
+              aria-label={t("list.selectOne", { title: item.bookmarkTitle || item.bookmarkUrl })}
+              checked={selected.has(item.bookmarkId)}
+              onchange={() => (selected = toggleSelected(selected, item.bookmarkId))}
+            />
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                 {item.bookmarkTitle}
@@ -396,7 +474,11 @@
         </div>
       {/each}
       {#if filteredResults.length === 0}
-        <EmptyState variant="success" title={t("health.noIssues")} />
+        {#if query || filter === "alive"}
+          <EmptyState variant="empty" title={t("list.noMatch")} />
+        {:else}
+          <EmptyState variant="success" title={t("health.noIssues")} />
+        {/if}
       {/if}
       {#if visibleCount < filteredResults.length}
         <button

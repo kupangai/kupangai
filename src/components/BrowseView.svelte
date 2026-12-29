@@ -2,9 +2,10 @@
   import { sendMessage } from "~/lib/messaging";
   import { t, formatDate } from "~/lib/i18n/index.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
-  import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { matchesText, selectedAmong, toggleSelected } from "~/lib/selection";
   import { autoOrganizedIds, filterBookmarks, sortBookmarks, type BrowseFilter, type BrowseSort } from "~/lib/bookmarks/insights";
-  import type { FlatBookmark, FolderNode } from "~/lib/bookmarks/tree";
+  import type { FlatBookmark } from "~/lib/bookmarks/tree";
   import type { ActionEntry } from "~/lib/storage/history";
 
   let { filter, onback }: { filter: BrowseFilter; onback: () => void } = $props();
@@ -12,15 +13,14 @@
   const PAGE_SIZE = 50;
 
   let all = $state<FlatBookmark[]>([]);
-  let folders = $state<{ id: string; path: string }[]>([]);
   let autoIds = $state<Set<string>>(new Set());
   let loading = $state(true);
   let error = $state("");
   let sort = $state<BrowseSort>("oldest");
   let visibleCount = $state(PAGE_SIZE);
   let selected = $state<Set<string>>(new Set());
-  let confirmingDelete = $state(false);
-  let moveTarget = $state("");
+  let confirming = $state<string | null>(null);
+  let query = $state("");
   let busy = $state(false);
 
   let title = $derived(
@@ -30,24 +30,18 @@
     : filter.kind === "folder" ? filter.path
     : filter.domain,
   );
-  let matches = $derived(sortBookmarks(filterBookmarks(all, filter, Date.now(), autoIds), sort));
+  let matches = $derived(
+    sortBookmarks(filterBookmarks(all, filter, Date.now(), autoIds), sort)
+      .filter((b) => matchesText(query, b.title, b.url, b.parentPath)),
+  );
   let visible = $derived(matches.slice(0, visibleCount));
-  let allSelected = $derived(matches.length > 0 && selected.size === matches.length);
-
-  function flattenFolders(nodes: FolderNode[], out: { id: string; path: string }[] = []) {
-    for (const n of nodes) {
-      if (n.path) out.push({ id: n.id, path: n.path });
-      flattenFolders(n.children, out);
-    }
-    return out;
-  }
+  let ids = $derived(matches.map((b) => b.id));
+  let selectedIds = $derived(selectedAmong(selected, ids));
 
   async function load() {
     const res = await sendMessage({ type: "get-bookmark-tree" });
     if (res.ok && "data" in res) {
-      const data = res.data as { bookmarks: FlatBookmark[]; folders: FolderNode[] };
-      all = data.bookmarks;
-      folders = flattenFolders(data.folders);
+      all = (res.data as { bookmarks: FlatBookmark[] }).bookmarks;
     } else {
       error = "error" in res ? (res.error as string) : "";
     }
@@ -60,20 +54,8 @@
     loading = false;
   }
 
-  function toggle(id: string) {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    selected = next;
-  }
-
-  function toggleAll() {
-    selected = allSelected ? new Set() : new Set(matches.map((b) => b.id));
-  }
-
   async function deleteIds(ids: string[]) {
     busy = true;
-    confirmingDelete = false;
     const res = await sendMessage({ type: "delete-bookmarks", ids });
     if (!res.ok) error = "error" in res ? (res.error as string) : "";
     selected = new Set();
@@ -81,29 +63,32 @@
     busy = false;
   }
 
-  async function moveSelected() {
-    const target = folders.find((f) => f.id === moveTarget);
-    if (!target) return;
+  async function moveSelected(target: { id: string; path: string }) {
     busy = true;
     const res = await sendMessage({
       type: "move-bookmarks",
-      ids: [...selected],
+      ids: selectedIds,
       targetFolderId: target.id,
       targetFolderPath: target.path,
     });
     if (!res.ok) error = "error" in res ? (res.error as string) : "";
     selected = new Set();
-    moveTarget = "";
     await load();
     busy = false;
   }
 
   $effect(() => {
-    // Reset paging and selection when the filter or sort changes
+    // Reset the text filter and selection when another list is opened
+    void filter;
+    query = "";
+    selected = new Set();
+  });
+
+  $effect(() => {
     void filter;
     void sort;
+    void query;
     visibleCount = PAGE_SIZE;
-    selected = new Set();
   });
 
   load();
@@ -143,55 +128,26 @@
       <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
       <p class="text-sm text-gray-500 dark:text-gray-400">{t("browse.loading")}</p>
     </div>
-  {:else if matches.length === 0}
+  {:else if matches.length === 0 && !query}
     <EmptyState variant="empty" title={t("browse.empty")} />
   {:else}
-    <div class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-      <label class="flex items-center gap-1.5 cursor-pointer">
-        <input type="checkbox" checked={allSelected} onchange={toggleAll} />
-        {t("browse.selectAll", { count: matches.length })}
-      </label>
-      {#if selected.size > 0}
-        <span class="ml-auto font-medium">{t("browse.selected", { count: selected.size })}</span>
-      {/if}
-    </div>
-
-    {#if selected.size > 0}
-      {#if confirmingDelete}
-        <ConfirmBar
-          message={t("browse.confirmDelete", { count: selected.size })}
-          confirmLabel={t("common.delete")}
-          onconfirm={() => deleteIds([...selected])}
-          oncancel={() => (confirmingDelete = false)}
-        />
-      {:else}
-        <div class="flex items-center gap-2">
-          <button
-            onclick={() => (confirmingDelete = true)}
-            disabled={busy}
-            class="px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            {t("common.delete")}
-          </button>
-          <select
-            bind:value={moveTarget}
-            aria-label={t("browse.moveTo")}
-            class="flex-1 min-w-0 text-xs rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-1.5 py-1.5"
-          >
-            <option value="">{t("browse.moveTo")}</option>
-            {#each folders as f}
-              <option value={f.id}>{f.path}</option>
-            {/each}
-          </select>
-          <button
-            onclick={moveSelected}
-            disabled={busy || !moveTarget}
-            class="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {t("browse.move")}
-          </button>
-        </div>
-      {/if}
+    <ListToolbar
+      bind:query
+      bind:selected
+      bind:confirming
+      {ids}
+      disabled={busy}
+      onmove={moveSelected}
+      actions={[{
+        id: "delete",
+        label: t("common.delete"),
+        tone: "danger",
+        confirm: t("list.confirmDelete", { count: selectedIds.length }),
+        run: () => deleteIds(selectedIds),
+      }]}
+    />
+    {#if matches.length === 0}
+      <EmptyState variant="empty" title={t("list.noMatch")} />
     {/if}
 
     <div class="fill-list max-h-[340px] overflow-y-auto space-y-1">
@@ -200,9 +156,9 @@
           <input
             type="checkbox"
             class="mt-1"
-            aria-label={t("browse.selectOne", { title: b.title || b.url })}
+            aria-label={t("list.selectOne", { title: b.title || b.url })}
             checked={selected.has(b.id)}
-            onchange={() => toggle(b.id)}
+            onchange={() => (selected = toggleSelected(selected, b.id))}
           />
           <div class="min-w-0 flex-1">
             <a
@@ -219,7 +175,7 @@
             </p>
           </div>
           <button
-            onclick={() => { selected = new Set([b.id]); confirmingDelete = true; }}
+            onclick={() => { selected = new Set([b.id]); confirming = "delete"; }}
             disabled={busy}
             class="shrink-0 p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
             title={t("browse.deleteOne")}

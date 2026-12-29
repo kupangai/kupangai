@@ -566,6 +566,15 @@ async function fetchWaybackUrls(allResults: HealthItem[], unhealthy: HealthItem[
   await Promise.all(workers);
 }
 
+/** Keeps finished health results, and the badge, in step with deletions made elsewhere. */
+async function dropFromHealthResults(ids: Set<string>) {
+  const current = await healthOp.get();
+  if (current.status !== "done" || !current.results.some((r) => ids.has(r.bookmarkId))) return;
+  const results = current.results.filter((r) => !ids.has(r.bookmarkId));
+  await updateBadge(results.filter((r) => r.status === "broken" || r.status === "error").length);
+  await healthOp.set({ ...current, results });
+}
+
 async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
   abortFlags.delete("health-delete");
   const current = await healthOp.get();
@@ -634,10 +643,10 @@ async function runBulkDeleteUnhealthyInBackground(statuses: string[]) {
   }
 }
 
-async function runBulkReplaceWithArchiveInBackground() {
+async function runBulkReplaceWithArchiveInBackground(ids?: string[]) {
   abortFlags.delete("health-replace");
   const current = await healthOp.get();
-  const toReplace = current.results.filter((r) => r.waybackUrl);
+  const toReplace = current.results.filter((r) => r.waybackUrl && (!ids || ids.includes(r.bookmarkId)));
   if (toReplace.length === 0) return;
 
   await healthOp.set({
@@ -712,7 +721,7 @@ async function runBulkReplaceWithArchiveInBackground() {
   }
 }
 
-async function runGenerateNotesInBackground(regenerate = false) {
+async function runGenerateNotesInBackground(regenerate = false, bookmarkIds?: string[]) {
   abortFlags.delete("notes");
   await notesOp.set({
     status: "running",
@@ -734,7 +743,7 @@ async function runGenerateNotesInBackground(regenerate = false) {
     const allBookmarks = flattenBookmarks(tree);
     const existingNotes = await notesStorage.getAll();
     const bookmarkData = allBookmarks
-      .filter((b) => b.url && (regenerate || !existingNotes[b.id]))
+      .filter((b) => b.url && (!bookmarkIds || bookmarkIds.includes(b.id)) && (regenerate || !existingNotes[b.id]))
       .map((b) => ({ id: b.id, title: b.title, url: b.url }));
 
     if (bookmarkData.length === 0) {
@@ -1464,6 +1473,7 @@ async function handleMessage(
             errors.push(`Failed to delete ${id}: ${e instanceof Error ? e.message : "unknown"}`);
           }
         }
+        await dropFromHealthResults(new Set(message.ids));
         return { ok: true, data: { deleted, errors } };
       } catch (e) {
         return {
@@ -1903,12 +1913,12 @@ async function handleMessage(
     }
 
     case "replace-all-with-archive": {
-      runBulkReplaceWithArchiveInBackground();
+      runBulkReplaceWithArchiveInBackground(message.ids);
       return { ok: true, data: { started: true } };
     }
 
     case "run-generate-notes": {
-      runGenerateNotesInBackground(message.regenerate === true);
+      runGenerateNotesInBackground(message.regenerate === true, message.bookmarkIds);
       return { ok: true, data: { started: true } };
     }
 

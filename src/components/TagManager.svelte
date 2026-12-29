@@ -5,6 +5,8 @@
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import ProNotice from "~/components/ui/ProNotice.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { matchesText, selectedAmong, toggleSelected } from "~/lib/selection";
   import { isPro as proActive } from "~/lib/license-state.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import { tagsOp, type TagsOperation } from "~/lib/storage/operation";
@@ -49,6 +51,8 @@
 
   async function selectTag(tag: string) {
     selectedTag = tag;
+    bookmarkQuery = "";
+    selected = new Set();
     pendingRemovalId = null;
     visibleBookmarkCount = PAGE_SIZE;
     const bookmarkIds = await tagStorage.getBookmarksByTag(tag);
@@ -78,6 +82,16 @@
     allTags = await tagStorage.getAllTags();
   }
 
+  async function removeTagFromSelected() {
+    const doomed = selectedIds;
+    const tag = selectedTag!;
+    // One at a time: each removal rewrites the whole tag map
+    for (const id of doomed) await tagStorage.removeTag(id, tag);
+    bookmarksForTag = bookmarksForTag.filter((b) => !doomed.includes(b.id));
+    selected = new Set();
+    allTags = await tagStorage.getAllTags();
+  }
+
   let isPro = $derived(proActive());
   let confirmRegenerate = $state(false);
 
@@ -98,9 +112,16 @@
 
   const PAGE_SIZE = 50;
   let visibleTagCount = $state(PAGE_SIZE);
-  let visibleTags = $derived(allTags.slice(0, visibleTagCount));
+  let tagQuery = $state("");
+  let matchingTags = $derived(allTags.filter((tag) => matchesText(tagQuery, tag)));
+  let visibleTags = $derived(matchingTags.slice(0, visibleTagCount));
+  let bookmarkQuery = $state("");
+  let selected = $state<Set<string>>(new Set());
+  let matchingBookmarks = $derived(bookmarksForTag.filter((b) => matchesText(bookmarkQuery, b.title, b.url)));
+  let ids = $derived(matchingBookmarks.map((b) => b.id));
+  let selectedIds = $derived(selectedAmong(selected, ids));
   let visibleBookmarkCount = $state(PAGE_SIZE);
-  let visibleBookmarksForTag = $derived(bookmarksForTag.slice(0, visibleBookmarkCount));
+  let visibleBookmarksForTag = $derived(matchingBookmarks.slice(0, visibleBookmarkCount));
 
   loadTags();
   loadGenStatus();
@@ -130,9 +151,29 @@
       </h3>
     </div>
 
+    <ListToolbar
+      bind:query={bookmarkQuery}
+      bind:selected
+      {ids}
+      actions={[{
+        id: "remove-tag",
+        label: t("tags.remove"),
+        tone: "danger",
+        confirm: t("tags.confirm.removeSelected", { tag: selectedTag, count: selectedIds.length }),
+        run: removeTagFromSelected,
+      }]}
+    />
+
     <div class="fill-list max-h-[350px] overflow-y-auto space-y-1">
-      {#each visibleBookmarksForTag as bookmark}
+      {#each visibleBookmarksForTag as bookmark (bookmark.id)}
         <div class="flex items-start justify-between gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800">
+          <input
+            type="checkbox"
+            class="mt-1"
+            aria-label={t("list.selectOne", { title: bookmark.title || bookmark.url })}
+            checked={selected.has(bookmark.id)}
+            onchange={() => (selected = toggleSelected(selected, bookmark.id))}
+          />
           <div class="min-w-0 flex-1">
             <p class="text-sm text-gray-900 dark:text-gray-100 truncate">{bookmark.title}</p>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{bookmark.url}</p>
@@ -156,12 +197,15 @@
       {#if bookmarksForTag.length === 0}
         <EmptyState variant="empty" title={t("tags.noneForTag")} />
       {/if}
-      {#if visibleBookmarkCount < bookmarksForTag.length}
+      {#if bookmarksForTag.length > 0 && matchingBookmarks.length === 0}
+        <EmptyState variant="empty" title={t("list.noMatch")} />
+      {/if}
+      {#if visibleBookmarkCount < matchingBookmarks.length}
         <button
           onclick={() => (visibleBookmarkCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          {t("common.showMore", { count: bookmarksForTag.length - visibleBookmarkCount })}
+          {t("common.showMore", { count: matchingBookmarks.length - visibleBookmarkCount })}
         </button>
       {/if}
     </div>
@@ -246,6 +290,10 @@
     {/if}
 
     {#if allTags.length > 0}
+      <ListToolbar bind:query={tagQuery} placeholder={t("tags.filter")} />
+      {#if matchingTags.length === 0}
+        <EmptyState variant="empty" title={t("list.noMatch")} />
+      {/if}
       <div class="flex flex-wrap gap-1.5">
         {#each visibleTags as tag}
           <button
@@ -256,12 +304,12 @@
           </button>
         {/each}
       </div>
-      {#if visibleTagCount < allTags.length}
+      {#if visibleTagCount < matchingTags.length}
         <button
           onclick={() => (visibleTagCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          {t("tags.showMore", { count: allTags.length - visibleTagCount })}
+          {t("tags.showMore", { count: matchingTags.length - visibleTagCount })}
         </button>
       {/if}
     {:else if !isGenerating}

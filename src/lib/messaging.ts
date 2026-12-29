@@ -33,7 +33,7 @@ export type MessageRequest =
   | { type: "run-health-check" }
   | { type: "get-health-status" }
   | { type: "reset-health" }
-  | { type: "run-generate-notes"; regenerate?: boolean }
+  | { type: "run-generate-notes"; regenerate?: boolean; bookmarkIds?: string[] }
   | { type: "get-notes-status" }
   | { type: "reset-notes" }
   | { type: "run-generate-tags"; regenerate?: boolean }
@@ -49,7 +49,7 @@ export type MessageRequest =
   | { type: "run-apply-suggestions"; suggestions: { bookmarkId: string; targetFolder: string }[] }
   | { type: "delete-all-unhealthy"; statuses: string[] }
   | { type: "replace-with-archive"; bookmarkId: string; waybackUrl: string }
-  | { type: "replace-all-with-archive" }
+  | { type: "replace-all-with-archive"; ids?: string[] }
   | { type: "merge-folder-group"; keepId: string; duplicateIds: string[] }
   | { type: "run-merge-folders" }
   | { type: "get-merge-folders-status" }

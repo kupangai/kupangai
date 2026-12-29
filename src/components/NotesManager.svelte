@@ -3,6 +3,8 @@
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
   import ProNotice from "~/components/ui/ProNotice.svelte";
+  import ListToolbar from "~/components/ui/ListToolbar.svelte";
+  import { matchesText, selectedAmong, toggleSelected } from "~/lib/selection";
   import { isPro as proActive } from "~/lib/license-state.svelte";
   import { t } from "~/lib/i18n/index.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
@@ -118,11 +120,43 @@
 
   const PAGE_SIZE = 50;
   let visibleCount = $state(PAGE_SIZE);
-  let visibleBookmarks = $derived(bookmarks.slice(0, visibleCount));
+  let noteFilter = $state<"all" | "with" | "without">("all");
+  let query = $state("");
+  let selected = $state<Set<string>>(new Set());
+  let matching = $derived(
+    bookmarks.filter(
+      (b) =>
+        (noteFilter === "all" || !!b.note === (noteFilter === "with")) &&
+        matchesText(query, b.title, b.url, b.note),
+    ),
+  );
+  let visibleBookmarks = $derived(matching.slice(0, visibleCount));
+  let ids = $derived(matching.map((b) => b.id));
+  let selectedIds = $derived(selectedAmong(selected, ids));
+  let selectedWithNotes = $derived(matching.filter((b) => b.note && selected.has(b.id)).map((b) => b.id));
+
+  async function generateSelected() {
+    const bookmarkIds = selectedIds;
+    selected = new Set();
+    await sendMessage({ type: "run-generate-notes", regenerate: true, bookmarkIds });
+  }
+
+  async function clearSelected() {
+    const doomed = selectedWithNotes;
+    // One at a time: each save rewrites the whole notes map
+    for (const id of doomed) await sendMessage({ type: "set-note", bookmarkId: id, note: "" });
+    bookmarks = bookmarks.map((b) => (doomed.includes(b.id) ? { ...b, note: undefined } : b));
+    selected = new Set();
+  }
 
   let withNotes = $derived(bookmarks.filter((b) => b.note));
   let withoutNotes = $derived(bookmarks.filter((b) => !b.note));
   let isGenerating = $derived(genOp.status === "running");
+
+  $effect(() => {
+    void query;
+    visibleCount = PAGE_SIZE;
+  });
 
   loadGenStatus();
 </script>
@@ -223,8 +257,56 @@
       </p>
     {/if}
 
+    {#if bookmarks.length > 0}
+      <div class="flex gap-1">
+        {#each [
+          { id: "all" as const, label: t("notes.filter.all"), count: bookmarks.length },
+          { id: "with" as const, label: t("notes.filter.with"), count: withNotes.length },
+          { id: "without" as const, label: t("notes.filter.without"), count: withoutNotes.length },
+        ] as f (f.id)}
+          <button
+            class="px-2 py-1 text-xs rounded {noteFilter === f.id
+              ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
+              : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}"
+            aria-pressed={noteFilter === f.id}
+            onclick={() => { noteFilter = f.id; visibleCount = PAGE_SIZE; }}
+          >
+            {f.label} ({f.count})
+          </button>
+        {/each}
+      </div>
+      <ListToolbar
+        bind:query
+        bind:selected
+        {ids}
+        disabled={isGenerating}
+        actions={[
+          {
+            id: "generate",
+            label: t("notes.generate", { count: selectedIds.length }),
+            tone: "primary",
+            disabled: !isPro,
+            title: isPro ? undefined : t("pro.requiredTitle"),
+            confirm: selectedWithNotes.length > 0
+              ? t("notes.confirm.regenerateSelected", { count: selectedWithNotes.length })
+              : undefined,
+            confirmLabel: t("notes.regenerateLabel"),
+            run: generateSelected,
+          },
+          {
+            id: "clear",
+            label: t("notes.clear"),
+            tone: "danger",
+            disabled: selectedWithNotes.length === 0,
+            confirm: t("notes.confirm.clear", { count: selectedWithNotes.length }),
+            run: clearSelected,
+          },
+        ]}
+      />
+    {/if}
+
     <div class="fill-list max-h-[340px] overflow-y-auto space-y-1">
-      {#each visibleBookmarks as bookmark}
+      {#each visibleBookmarks as bookmark (bookmark.id)}
         <div class="p-2 rounded border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
           {#if editingId === bookmark.id}
             <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate mb-1">{bookmark.title}</p>
@@ -251,6 +333,13 @@
             </div>
           {:else}
             <div class="flex items-start justify-between gap-2">
+              <input
+                type="checkbox"
+                class="mt-1"
+                aria-label={t("list.selectOne", { title: bookmark.title || bookmark.url })}
+                checked={selected.has(bookmark.id)}
+                onchange={() => (selected = toggleSelected(selected, bookmark.id))}
+              />
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{bookmark.title}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{bookmark.url}</p>
@@ -273,12 +362,15 @@
       {#if bookmarks.length === 0}
         <EmptyState variant="empty" title={t("notes.noBookmarks")} />
       {/if}
-      {#if visibleCount < bookmarks.length}
+      {#if bookmarks.length > 0 && matching.length === 0}
+        <EmptyState variant="empty" title={t("list.noMatch")} />
+      {/if}
+      {#if visibleCount < matching.length}
         <button
           onclick={() => (visibleCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          {t("common.showMore", { count: bookmarks.length - visibleCount })}
+          {t("common.showMore", { count: matching.length - visibleCount })}
         </button>
       {/if}
     </div>
