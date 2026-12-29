@@ -2,6 +2,7 @@
   import { type ProviderConfig, PROVIDER_PRESETS } from "~/lib/ai/types";
   import { settingsStorage } from "~/lib/storage/settings";
   import { sendMessage } from "~/lib/messaging";
+  import { requestOrigin } from "~/lib/permissions";
   import { t } from "~/lib/i18n/index.svelte";
 
   let config: ProviderConfig = $state({
@@ -32,9 +33,11 @@
 
   async function fetchModels() {
     if (!config.baseUrl) return;
+    const access = requestOrigin(config.baseUrl);
     fetchingModels = true;
     modelError = "";
     availableModels = [];
+    await access;
     const res = await sendMessage({ type: "list-models", config });
     if (res.ok && "data" in res) {
       availableModels = (res.data as { models: string[] }).models;
@@ -55,8 +58,10 @@
   }
 
   async function save() {
+    const access = requestOrigin(config.baseUrl);
     saving = true;
     try {
+      await access;
       await settingsStorage.set(config);
     } finally {
       saving = false;
@@ -64,9 +69,11 @@
   }
 
   async function testConnection() {
+    const access = requestOrigin(config.baseUrl);
     testing = true;
     testResult = null;
     try {
+      await access;
       const response = await sendMessage({
         type: "test-connection",
         config,

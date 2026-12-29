@@ -1,5 +1,6 @@
 <script lang="ts">
   // @ts-nocheck — svelte-check misidentifies $state/$derived runes as Svelte 4 stores
+  import { requestAllSites } from "~/lib/permissions";
   import { sendMessage } from "~/lib/messaging";
   import { t } from "~/lib/i18n/index.svelte";
   import EmptyState from "~/components/ui/EmptyState.svelte";
@@ -61,6 +62,8 @@
   );
 
   async function runCheck() {
+    // The background reports a refusal, so the answer isn't needed here
+    await requestAllSites();
     await sendMessage({ type: "run-health-check" });
   }
 
@@ -140,7 +143,9 @@
   }
 
   async function exportReport(format: "json" | "csv") {
+    const access = requestAllSites();
     exporting = true;
+    await access;
     const res = await sendMessage({ type: "export-health", format });
     if (res.ok && "data" in res) {
       const { content, filename } = res.data as { content: string; filename: string };

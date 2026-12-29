@@ -15,6 +15,7 @@ import {
 } from "~/lib/bookmarks/organizer";
 import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt, buildTagsPrompt } from "~/lib/prompts";
 import { checkBookmarks, checkWayback } from "~/lib/bookmarks/health";
+import { hasAllSites } from "~/lib/permissions";
 import { findDuplicates, planDeletions, pruneGroups, type DuplicateType } from "~/lib/bookmarks/duplicates";
 import { autoOrganizedIds, computeInsights } from "~/lib/bookmarks/insights";
 import { healthCheckSettingsStorage } from "~/lib/storage/settings";
@@ -219,6 +220,8 @@ async function updateBadge(brokenCount: number) {
 }
 
 async function runPeriodicHealthCheck() {
+  // Without access every link would look broken
+  if (!(await hasAllSites())) return;
   const tree = await getFullTree();
   const bookmarks = flattenBookmarks(tree);
   const settings = await healthCheckSettingsStorage.get();
@@ -448,6 +451,7 @@ async function runHealthCheckInBackground() {
   });
 
   try {
+    if (!(await hasAllSites())) throw new Error(await tr("error.noSiteAccess"));
     const tree = await getFullTree();
     const bookmarks = flattenBookmarks(tree);
     const healthSettings = await healthCheckSettingsStorage.get();
@@ -1364,6 +1368,7 @@ async function handleMessage(
 
     case "check-health": {
       try {
+        if (!(await hasAllSites())) return { ok: false, error: await tr("error.noSiteAccess") };
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
         const healthSettings = await healthCheckSettingsStorage.get();
@@ -1678,6 +1683,7 @@ async function handleMessage(
     case "export-health": {
       if (!(await isPremiumActive())) return await premiumRequired();
       try {
+        if (!(await hasAllSites())) return { ok: false, error: await tr("error.noSiteAccess") };
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
         const healthSettings = await healthCheckSettingsStorage.get();

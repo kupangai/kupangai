@@ -25,12 +25,12 @@ Release zips come from the GitHub release (see the `release` skill). Every store
    - Permission justifications: see the table below.
    - Data usage: bookmarks and website content are handled; none sold or used for unrelated purposes; none used for creditworthiness or lending.
    - Privacy policy URL: see above.
-5. Choose visibility and regions, then **Submit for review** (hours to several days; the `<all_urls>` permission can add time).
+5. Choose visibility and regions, then **Submit for review** (hours to several days; the optional `<all_urls>` permission may add time).
 
 ## Firefox Add-ons (addons.mozilla.org)
 
 1. Sign in at https://addons.mozilla.org/developers (free Mozilla account).
-2. **Submit a New Add-on** → **On this site** → upload the Firefox zip. The validator will warn about `<all_urls>`; that is expected.
+2. **Submit a New Add-on** → **On this site** → upload the Firefox zip. The validator may warn about `<all_urls>`; that is expected.
 3. When asked whether the code is minified/bundled, answer **yes**, upload the **sources zip** and paste the build instructions from the README's "Building from source" section (Node 24+, `npm ci`, `npx wxt zip --browser firefox`).
 4. Fill in the listing (text below), license (AGPL-3.0), support URL (GitHub issues), privacy policy URL and screenshots.
 5. Add the reviewer notes below, then submit.
@@ -62,6 +62,8 @@ Same as Chrome: https://partner.microsoft.com/dashboard/microsoftedge → new ex
 > Optional Pro license (one-time): re-organize all bookmarks, auto-organize new bookmarks, AI tags and notes, scheduled health checks, and CSV/JSON export. All free features keep working without it.
 >
 > Bookmark titles and URLs are sent only to the AI provider you configure. Use a local model to keep everything on your machine.
+>
+> No access to websites is needed to install. Kupangai asks for it when you first need it: access to your AI provider's address when you save it, and access to all sites when you run a health check, because your bookmarks can point anywhere. It never reads or changes the pages you visit.
 
 **Single purpose (Chrome):** Organize and maintain the user's bookmarks (categorize, find broken links and duplicates).
 
@@ -73,12 +75,12 @@ Same as Chrome: https://partner.microsoft.com/dashboard/microsoftedge → new ex
 | `storage` | Save settings, API key, notes, tags and results locally |
 | `alarms` | Optional periodic health checks and retry of auto-organize |
 | `downloads` | Save CSV/JSON exports requested by the user (Pro) |
-| `<all_urls>` | Health checks fetch arbitrary bookmarked URLs from the background worker. The domains can't be known in advance. Pages the user browses are never read or modified. |
+| `<all_urls>` (optional, requested at runtime) | Health checks fetch arbitrary bookmarked URLs from the background worker; the domains can't be known in advance. Saving an AI provider requests only that server's address. No content scripts: pages the user browses are never read or modified. |
 | `sidePanel` (Chrome) | Show the UI in the side panel |
 
 ## Notes for reviewers
 
-> Kupangai needs a user-supplied AI endpoint to exercise organization. To test without an API key, run a local OpenAI-compatible server (e.g. Ollama at `http://localhost:11434/v1`), open Settings, choose "OpenAI-Compatible", enter that URL and a model name, then use Organize → "Organize uncategorized". Health check, duplicate detection and search work without any AI provider. Pro features need a license key from https://kupang.ai; all code is in the package and nothing is loaded remotely. The `<all_urls>` permission is used only by the health check (HEAD/GET requests to the user's own bookmarked URLs).
+> Kupangai needs a user-supplied AI endpoint to exercise organization. To test without an API key, run a local OpenAI-compatible server (e.g. Ollama at `http://localhost:11434/v1`), open Settings, choose "OpenAI-Compatible", enter that URL and a model name, then use Organize → "Organize uncategorized". Health check, duplicate detection and search work without any AI provider. Pro features need a license key from https://kupang.ai; all code is in the package and nothing is loaded remotely. Host access is optional: saving a provider asks for that server only, and `<all_urls>` is asked for when running a health check (HEAD/GET requests to the user's own bookmarked URLs).
 
 ## Automated submission
 

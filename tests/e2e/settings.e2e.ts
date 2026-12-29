@@ -61,3 +61,15 @@ test("switching to French translates an open popup live, with correct plurals", 
   await options.locator("#language").selectOption("en");
   await expect(popup.getByRole("button", { name: "Dashboard", exact: true })).toBeVisible();
 });
+
+test("refusing site access explains why the health check can't run", async ({ openPopup }) => {
+  const page = await openPopup();
+  // E2E builds are granted access up front, so pretend the user said no
+  const worker = page.context().serviceWorkers()[0]!;
+  await worker.evaluate(() => {
+    chrome.permissions.contains = (async () => false) as typeof chrome.permissions.contains;
+  });
+  await page.getByRole("button", { name: "Health", exact: true }).click();
+  await page.getByRole("button", { name: /check/i }).first().click();
+  await expect(page.getByText(/need permission to open your bookmarked sites/)).toBeVisible();
+});

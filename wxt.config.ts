@@ -31,12 +31,18 @@ export default defineConfig({
       __GIT_TAG__: JSON.stringify(git("describe --tags --exact-match HEAD") || ""),
     },
   }),
-  manifest: ({ browser }) => ({
+  manifest: ({ browser, manifestVersion }) => ({
     name: "Kupangai",
     description:
       "AI-powered bookmark organizer that categorizes, detects broken links, finds duplicates, and auto-organizes your bookmarks",
     permissions: ["bookmarks", "storage", "alarms", "downloads"],
-    host_permissions: ["<all_urls>"],
+    // Host access is requested at runtime, when a feature first needs it (see
+    // src/lib/permissions.ts). E2E builds get it up front: nothing can click the prompt.
+    ...(process.env.E2E_GRANT_HOSTS
+      ? { host_permissions: ["<all_urls>"] }
+      : manifestVersion === 3
+        ? { optional_host_permissions: ["<all_urls>"] }
+        : { optional_permissions: ["<all_urls>"] }),
     icons: {
       16: "icons/icon-16.png",
       32: "icons/icon-32.png",

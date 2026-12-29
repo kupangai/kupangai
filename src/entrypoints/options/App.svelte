@@ -9,6 +9,7 @@
     type HealthCheckSettings,
   } from "~/lib/storage/settings";
   import { sendMessage } from "~/lib/messaging";
+  import { hasAllSites, requestAllSites } from "~/lib/permissions";
   import { t, getLanguagePref, setLanguage } from "~/lib/i18n/index.svelte";
   import type { LanguagePref } from "~/lib/i18n/core";
 
@@ -25,6 +26,7 @@
   });
 
   let settingsSaved = $state(false);
+  let siteAccess = $state(true);
 
   // License state
   let licenseKey = $state("");
@@ -37,7 +39,18 @@
   async function loadSettings() {
     orgSettings = await organizationSettingsStorage.get();
     healthSettings = await healthCheckSettingsStorage.get();
+    siteAccess = await hasAllSites();
     await loadLicenseStatus();
+  }
+
+  async function grantSiteAccess() {
+    siteAccess = await requestAllSites();
+  }
+
+  async function togglePeriodicChecks() {
+    const access = healthSettings.periodicChecks ? grantSiteAccess() : null;
+    await access;
+    await saveHealthSettings();
   }
 
   async function loadLicenseStatus() {
@@ -237,7 +250,7 @@
               type="checkbox"
               bind:checked={healthSettings.periodicChecks}
               disabled={!licenseActive}
-              onchange={saveHealthSettings}
+              onchange={togglePeriodicChecks}
               class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             />
             <div>
@@ -247,6 +260,13 @@
               </p>
             </div>
           </label>
+
+          {#if healthSettings.periodicChecks && !siteAccess}
+            <div class="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 p-2 rounded-md space-y-1.5">
+              <p>{t("error.noSiteAccess")}</p>
+              <button onclick={grantSiteAccess} class="font-medium underline">{t("options.grantAccess")}</button>
+            </div>
+          {/if}
 
           {#if healthSettings.periodicChecks}
             <div class="border-t border-gray-100 dark:border-gray-800"></div>

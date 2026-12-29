@@ -16,6 +16,7 @@
   import ProBadge from "~/components/ui/ProBadge.svelte";
   import ProNotice from "~/components/ui/ProNotice.svelte";
   import { isPro as proActive } from "~/lib/license-state.svelte";
+  import { requestAllSites } from "~/lib/permissions";
   import { sendMessage } from "~/lib/messaging";
   import { t } from "~/lib/i18n/index.svelte";
   import {
@@ -228,7 +229,9 @@
   });
 
   async function startHealthCheck() {
+    const access = requestAllSites();
     activeTab = "health";
+    await access;
     await sendMessage({ type: "run-health-check" });
   }
 
