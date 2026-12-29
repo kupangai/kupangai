@@ -1,6 +1,6 @@
 # Kupangai
 
-[![Support development](https://img.shields.io/badge/Support_development-pink?logo=githubsponsors&logoColor=white)](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml)
+[![Support development](https://img.shields.io/badge/Support_development-pink?logo=githubsponsors&logoColor=white)](https://kupang.ai/#pricing)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 > *Kupanga* (Swahili) — to organize, classify, put in order.
@@ -27,7 +27,7 @@ Kupangai is fully functional for free. A small one-time license unlocks extra po
 
 ### Pro
 
-Unlock with a [license key](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml):
+Unlock with a [license key](https://kupang.ai/#pricing):
 
 - **Re-organize all bookmarks** — Re-categorize your entire bookmark collection, not just uncategorized ones.
 - **Auto-organize** — Automatically categorizes new bookmarks as you add them.
@@ -38,7 +38,7 @@ Unlock with a [license key](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlza
 
 ## Support Development
 
-Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchasing a license](https://buy.polar.sh/polar_cl_f5zGuURyxk09XW0WAJSlzakaBIFDzoTapLZGs1EVTml) to unlock Pro features and support ongoing development. Every license helps keep the project maintained and growing.
+Kupangai is open-source under AGPL-3.0. If you find it useful, consider [purchasing a license](https://kupang.ai/#pricing) to unlock Pro features and support ongoing development. Every license helps keep the project maintained and growing.
 
 ## Supported Browsers
 
