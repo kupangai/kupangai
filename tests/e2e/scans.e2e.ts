@@ -42,7 +42,7 @@ test("duplicate scan finds an exact duplicate and the dashboard reports it", asy
   await page.getByRole("button", { name: "Duplicates", exact: true }).click();
   await page.getByRole("button", { name: "Scan for Duplicates" }).click();
 
-  await expect(page.getByText("Exact", { exact: true }).locator("xpath=preceding-sibling::p[1]")).toHaveText("1");
+  await expect(page.getByRole("button", { name: "1 Exact" })).toBeVisible();
   await expect(page.getByText("Same page", { exact: true })).toBeVisible();
   await expect(page.getByText("Unique")).toHaveCount(0);
 

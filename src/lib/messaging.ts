@@ -1,3 +1,4 @@
+import type { DuplicateType } from "~/lib/bookmarks/duplicates";
 import type { ProviderConfig } from "./ai/types";
 import { toPlain } from "./plain";
 
@@ -21,7 +22,7 @@ export type MessageRequest =
   | { type: "get-notes"; bookmarkIds: string[] }
   | { type: "set-note"; bookmarkId: string; note: string }
   | { type: "export-health"; format: "json" | "csv" }
-  | { type: "export-duplicates"; format: "json" | "csv" }
+  | { type: "export-duplicates"; format: "json" | "csv"; groupType?: DuplicateType }
   | { type: "list-models"; config: ProviderConfig }
   | { type: "generate-tags"; bookmarkIds: string[] }
   | { type: "validate-license"; key: string }
@@ -41,7 +42,7 @@ export type MessageRequest =
   | { type: "run-duplicates-scan" }
   | { type: "get-duplicates-status" }
   | { type: "reset-duplicates" }
-  | { type: "delete-all-duplicates" }
+  | { type: "delete-all-duplicates"; groupType?: DuplicateType }
   | { type: "run-clean-folders" }
   | { type: "get-clean-folders-status" }
   | { type: "reset-clean-folders" }

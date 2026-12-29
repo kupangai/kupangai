@@ -14,7 +14,7 @@ import {
 } from "~/lib/bookmarks/organizer";
 import { buildCategorizationPrompt, buildSingleBookmarkPrompt, buildNotesPrompt, buildTagsPrompt } from "~/lib/prompts";
 import { checkBookmarks, checkWayback } from "~/lib/bookmarks/health";
-import { findDuplicates } from "~/lib/bookmarks/duplicates";
+import { findDuplicates, planDeletions, pruneGroups, type DuplicateType } from "~/lib/bookmarks/duplicates";
 import { autoOrganizedIds, computeInsights } from "~/lib/bookmarks/insights";
 import { healthCheckSettingsStorage } from "~/lib/storage/settings";
 import { historyStorage } from "~/lib/storage/history";
@@ -946,13 +946,23 @@ async function runDuplicatesScanInBackground() {
   }
 }
 
-async function runBulkDeleteDuplicatesInBackground() {
+async function runBulkDeleteDuplicatesInBackground(groupType?: DuplicateType) {
   abortFlags.delete("duplicates-delete");
-  const current = await duplicatesOp.get();
-  if (current.groups.length === 0) return;
+  const stored = await duplicatesOp.get();
+  if (stored.groups.length === 0) return;
 
-  const allToDelete = current.groups.flatMap((g) => g.bookmarks.slice(1).map((b) => b.id));
-  if (allToDelete.length === 0) return;
+  // The scan may be stale: a group must not "keep" a bookmark that is already gone
+  const existing = new Set(flattenBookmarks(await getFullTree()).map((bm) => bm.id));
+  const gone = new Set(
+    stored.groups.flatMap((g) => g.bookmarks).filter((bm) => !existing.has(bm.id)).map((bm) => bm.id),
+  );
+  const current = { ...stored, groups: pruneGroups(stored.groups, gone) };
+
+  const allToDelete = planDeletions(current.groups.filter((g) => !groupType || g.type === groupType));
+  if (allToDelete.length === 0) {
+    await duplicatesOp.set(current);
+    return;
+  }
 
   await duplicatesOp.set({
     ...current,
@@ -973,9 +983,7 @@ async function runBulkDeleteDuplicatesInBackground() {
       }
 
       if (isAborted("duplicates-delete")) break;
-      const remaining = current.groups
-        .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
-        .filter((g) => g.bookmarks.length > 1);
+      const remaining = pruneGroups(current.groups, deletedIds);
       await duplicatesOp.set({
         status: "deleting",
         groups: remaining,
@@ -986,9 +994,7 @@ async function runBulkDeleteDuplicatesInBackground() {
       });
     }
 
-    const remaining = current.groups
-      .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
-      .filter((g) => g.bookmarks.length > 1);
+    const remaining = pruneGroups(current.groups, deletedIds);
     await duplicatesOp.set({
       status: "done",
       groups: remaining,
@@ -999,9 +1005,7 @@ async function runBulkDeleteDuplicatesInBackground() {
     });
   } catch (e) {
     if (!isAborted("duplicates-delete")) {
-      const remaining = current.groups
-        .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !deletedIds.has(b.id)) }))
-        .filter((g) => g.bookmarks.length > 1);
+      const remaining = pruneGroups(current.groups, deletedIds);
       await duplicatesOp.set({
         status: "error",
         groups: remaining,
@@ -1703,7 +1707,7 @@ async function handleMessage(
       try {
         const tree = await getFullTree();
         const bookmarks = flattenBookmarks(tree);
-        const groups = findDuplicates(bookmarks);
+        const groups = findDuplicates(bookmarks).filter((g) => !message.groupType || g.type === message.groupType);
 
         if (message.format === "json") {
           const data = groups.map((g) => ({
@@ -1934,7 +1938,7 @@ async function handleMessage(
     }
 
     case "delete-all-duplicates": {
-      runBulkDeleteDuplicatesInBackground();
+      runBulkDeleteDuplicatesInBackground(message.groupType);
       return { ok: true, data: { started: true } };
     }
 

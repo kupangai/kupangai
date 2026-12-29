@@ -5,6 +5,8 @@
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import { duplicatesOp, type DuplicatesOperation, type DuplicateGroupData, type DuplicateFolderGroupData } from "~/lib/storage/operation";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
+  import { planDeletions, pruneGroups, type DuplicateType } from "~/lib/bookmarks/duplicates";
+  import { toPlain } from "~/lib/plain";
   import ProBadge from "~/components/ui/ProBadge.svelte";
   import { isPro as proActive } from "~/lib/license-state.svelte";
 
@@ -39,7 +41,12 @@
 
   const PAGE_SIZE = 50;
   let visibleGroupCount = $state(PAGE_SIZE);
-  let visibleGroups = $derived(op.groups.slice(0, visibleGroupCount));
+
+  type Filter = DuplicateType | "folder";
+  let filter = $state<Filter | null>(null);
+  let groupType = $derived(filter === "folder" ? undefined : (filter ?? undefined));
+  let shownGroups = $derived(filter === null ? op.groups : op.groups.filter((g) => g.type === filter));
+  let visibleGroups = $derived(shownGroups.slice(0, visibleGroupCount));
   let visibleFolderGroupCount = $state(PAGE_SIZE);
   let visibleFolderGroups = $derived(op.folderGroups.slice(0, visibleFolderGroupCount));
 
@@ -47,10 +54,22 @@
     exact: op.groups.filter((g) => g.type === "exact").length,
     near: op.groups.filter((g) => g.type === "near").length,
     title: op.groups.filter((g) => g.type === "title").length,
-    total: op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0),
   });
+  let deletableCount = $derived(planDeletions(shownGroups).length);
+
+  function toggleFilter(next: Filter) {
+    filter = filter === next ? null : next;
+    visibleGroupCount = PAGE_SIZE;
+    pendingConfirm = null;
+  }
+
+  async function removeFromResults(ids: string[]) {
+    op = { ...op, groups: pruneGroups(op.groups, new Set(ids)) };
+    await duplicatesOp.set(toPlain(op));
+  }
 
   async function scan() {
+    filter = null;
     await sendMessage({ type: "run-duplicates-scan" });
   }
 
@@ -58,7 +77,7 @@
     await sendMessage({ type: "reset-duplicates" });
   }
 
-  function deleteBookmark(groupIndex: number, bookmarkId: string) {
+  function deleteBookmark(bookmarkId: string) {
     pendingConfirm = {
       message: t("duplicates.confirm.deleteOne"),
       confirmLabel: t("common.delete"),
@@ -66,21 +85,12 @@
       action: async () => {
         pendingConfirm = null;
         const res = await sendMessage({ type: "delete-bookmarks", ids: [bookmarkId] });
-        if (res.ok) {
-          const newGroups = op.groups
-            .map((g, i) => {
-              if (i !== groupIndex) return g;
-              return { ...g, bookmarks: g.bookmarks.filter((b) => b.id !== bookmarkId) };
-            })
-            .filter((g) => g.bookmarks.length > 1);
-          op = { ...op, groups: newGroups };
-        }
+        if (res.ok) await removeFromResults([bookmarkId]);
       },
     };
   }
 
-  function keepOnlyFirst(groupIndex: number) {
-    const group = op.groups[groupIndex];
+  function keepOnlyFirst(group: DuplicateGroupData) {
     const toDelete = group.bookmarks.slice(1).map((b) => b.id);
     pendingConfirm = {
       message: t("duplicates.confirm.keepNewest", { count: toDelete.length }),
@@ -89,21 +99,20 @@
       action: async () => {
         pendingConfirm = null;
         const res = await sendMessage({ type: "delete-bookmarks", ids: toDelete });
-        if (res.ok) {
-          op = { ...op, groups: op.groups.filter((_, i) => i !== groupIndex) };
-        }
+        if (res.ok) await removeFromResults(toDelete);
       },
     };
   }
 
   function deleteAllDuplicates() {
-    const count = op.groups.reduce((sum, g) => sum + g.bookmarks.length - 1, 0);
+    const count = deletableCount;
     if (count === 0) return;
+    const type = groupType;
     pendingConfirm = {
-      message: t("duplicates.confirm.deleteAll", { count, groups: t("duplicates.groupCount", { count: op.groups.length }) }),
+      message: t("duplicates.confirm.deleteAll", { count, groups: t("duplicates.groupCount", { count: shownGroups.length }) }),
       confirmLabel: t("common.deleteAll"),
       destructive: true,
-      action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-duplicates" }); },
+      action: () => { pendingConfirm = null; sendMessage({ type: "delete-all-duplicates", groupType: type }); },
     };
   }
 
@@ -150,7 +159,7 @@
 
   async function exportReport(format: "json" | "csv") {
     exporting = true;
-    const res = await sendMessage({ type: "export-duplicates", format });
+    const res = await sendMessage({ type: "export-duplicates", format, groupType });
     if (res.ok && "data" in res) {
       const { content, filename } = res.data as { content: string; filename: string };
       const blob = new Blob([content], { type: format === "json" ? "application/json" : "text/csv" });
@@ -193,31 +202,52 @@
     </div>
   {:else}
     <div class="grid grid-cols-4 gap-2 text-center">
-      <div class="bg-red-50 dark:bg-red-900/30 rounded p-2">
-        <p class="text-lg font-bold text-red-700 dark:text-red-400">{summary.exact}</p>
-        <p class="text-[10px] text-red-600 dark:text-red-500">{t("duplicates.type.exact")}</p>
-      </div>
-      <div class="bg-amber-50 dark:bg-amber-900/30 rounded p-2">
-        <p class="text-lg font-bold text-amber-700 dark:text-amber-400">{summary.near}</p>
-        <p class="text-[10px] text-amber-600 dark:text-amber-500">{t("duplicates.type.near")}</p>
-      </div>
-      <div class="bg-blue-50 dark:bg-blue-900/30 rounded p-2">
-        <p class="text-lg font-bold text-blue-700 dark:text-blue-400">{summary.title}</p>
-        <p class="text-[10px] text-blue-600 dark:text-blue-500">{t("duplicates.summary.title")}</p>
-      </div>
-      <div class="bg-purple-50 dark:bg-purple-900/30 rounded p-2">
-        <p class="text-lg font-bold text-purple-700 dark:text-purple-400">{op.folderGroups.length}</p>
-        <p class="text-[10px] text-purple-600 dark:text-purple-500">{t("duplicates.summary.folders")}</p>
-      </div>
+      <button
+        onclick={() => toggleFilter("exact")}
+        aria-pressed={filter === "exact"}
+        class="bg-red-50 dark:bg-red-900/30 rounded p-2 hover:ring-1 ring-red-300 dark:ring-red-700 aria-pressed:ring-2 {filter && filter !== "exact" ? 'opacity-50' : ''}"
+      >
+        <span class="block text-lg font-bold text-red-700 dark:text-red-400">{summary.exact}</span>
+        <span class="block text-[10px] text-red-600 dark:text-red-500">{t("duplicates.type.exact")}</span>
+      </button>
+      <button
+        onclick={() => toggleFilter("near")}
+        aria-pressed={filter === "near"}
+        class="bg-amber-50 dark:bg-amber-900/30 rounded p-2 hover:ring-1 ring-amber-300 dark:ring-amber-700 aria-pressed:ring-2 {filter && filter !== "near" ? 'opacity-50' : ''}"
+      >
+        <span class="block text-lg font-bold text-amber-700 dark:text-amber-400">{summary.near}</span>
+        <span class="block text-[10px] text-amber-600 dark:text-amber-500">{t("duplicates.type.near")}</span>
+      </button>
+      <button
+        onclick={() => toggleFilter("title")}
+        aria-pressed={filter === "title"}
+        class="bg-blue-50 dark:bg-blue-900/30 rounded p-2 hover:ring-1 ring-blue-300 dark:ring-blue-700 aria-pressed:ring-2 {filter && filter !== "title" ? 'opacity-50' : ''}"
+      >
+        <span class="block text-lg font-bold text-blue-700 dark:text-blue-400">{summary.title}</span>
+        <span class="block text-[10px] text-blue-600 dark:text-blue-500">{t("duplicates.summary.title")}</span>
+      </button>
+      <button
+        onclick={() => toggleFilter("folder")}
+        aria-pressed={filter === "folder"}
+        class="bg-purple-50 dark:bg-purple-900/30 rounded p-2 hover:ring-1 ring-purple-300 dark:ring-purple-700 aria-pressed:ring-2 {filter && filter !== "folder" ? 'opacity-50' : ''}"
+      >
+        <span class="block text-lg font-bold text-purple-700 dark:text-purple-400">{op.folderGroups.length}</span>
+        <span class="block text-[10px] text-purple-600 dark:text-purple-500">{t("duplicates.summary.folders")}</span>
+      </button>
     </div>
+    {#if filter}
+      <button onclick={() => toggleFilter(filter!)} class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+        {t("duplicates.showAll")}
+      </button>
+    {/if}
 
-    {#if summary.total > 0 || isDeleting}
+    {#if (filter !== "folder" && deletableCount > 0) || isDeleting}
       <div class="flex items-center justify-between">
         <p class="text-xs text-gray-500 dark:text-gray-400">
           {#if isDeleting && op.deleteProgress}
             {t("duplicates.deleting", { current: op.deleteProgress.current, total: op.deleteProgress.total })}
           {:else}
-            {t("duplicates.found", { count: summary.total, groups: t("duplicates.groupCount", { count: op.groups.length }) })}
+            {t("duplicates.found", { count: deletableCount, groups: t("duplicates.groupCount", { count: shownGroups.length }) })}
           {/if}
         </p>
         {#if !isDeleting}
@@ -268,13 +298,14 @@
           onclick={deleteAllDuplicates}
           class="w-full px-4 py-2 text-sm font-medium rounded-md border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
         >
-          {t("duplicates.deleteAllBtn")}
+          {groupType ? t("duplicates.deleteTypeBtn", { type: t(`duplicates.type.${groupType}`) }) : t("duplicates.deleteAllBtn")}
         </button>
       {/if}
     {/if}
 
+    {#if filter !== "folder"}
     <div class="fill-list max-h-[300px] overflow-y-auto space-y-3">
-      {#each visibleGroups as group, gi}
+      {#each visibleGroups as group}
         <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
           <div class="flex items-center justify-between mb-2">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {typeColors[group.type]}">
@@ -282,7 +313,7 @@
             </span>
             {#if group.type === "exact" && !isDeleting}
               <button
-                onclick={() => keepOnlyFirst(gi)}
+                onclick={() => keepOnlyFirst(group)}
                 class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
               >
                 {t("duplicates.keepNewest")}
@@ -309,7 +340,7 @@
               </div>
               {#if bi > 0 && !isDeleting}
                 <button
-                  onclick={() => deleteBookmark(gi, bookmark.id)}
+                  onclick={() => deleteBookmark(bookmark.id)}
                   class="shrink-0 px-2 py-1 text-[10px] rounded border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                 >
                   {t("common.delete")}
@@ -319,20 +350,21 @@
           {/each}
         </div>
       {/each}
-      {#if op.groups.length === 0}
+      {#if shownGroups.length === 0}
         <EmptyState variant="success" title={t("duplicates.none")} />
       {/if}
-      {#if visibleGroupCount < op.groups.length}
+      {#if visibleGroupCount < shownGroups.length}
         <button
           onclick={() => (visibleGroupCount += PAGE_SIZE)}
           class="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-md"
         >
-          {t("duplicates.showMoreGroups", { count: op.groups.length - visibleGroupCount })}
+          {t("duplicates.showMoreGroups", { count: shownGroups.length - visibleGroupCount })}
         </button>
       {/if}
     </div>
+    {/if}
 
-    {#if op.folderGroups.length > 0}
+    {#if op.folderGroups.length > 0 && (filter === null || filter === "folder")}
       <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
@@ -403,7 +435,9 @@
       </div>
     {/if}
 
-    {#if op.groups.length === 0 && op.folderGroups.length === 0}
+    {#if filter === "folder" && op.folderGroups.length === 0}
+      <EmptyState variant="success" title={t("dashboard.noDuplicateFolders")} />
+    {:else if filter === null && op.groups.length === 0 && op.folderGroups.length === 0}
       <EmptyState variant="success" title={t("duplicates.clean")} />
     {/if}
 

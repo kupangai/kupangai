@@ -1,148 +1,95 @@
 import type { FlatBookmark } from "./tree";
 
-const TRACKING_PARAMS = new Set([
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-  "utm_term",
-  "utm_content",
-  "fbclid",
-  "gclid",
-  "gclsrc",
-  "dclid",
-  "ref",
-  "ref_src",
-  "ref_url",
-  "source",
-  "mc_cid",
-  "mc_eid",
-  "yclid",
-  "msclkid",
-  "_ga",
-  "_gl",
-  "igshid",
-  "si",
-]);
-
-export function normalizeUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-
-    let host = parsed.hostname.toLowerCase();
-    if (host.startsWith("www.")) {
-      host = host.slice(4);
-    }
-
-    let path = parsed.pathname.replace(/\/+$/, "") || "/";
-
-    const params = new URLSearchParams(parsed.search);
-    const filteredParams = new URLSearchParams();
-    const sortedKeys = [...params.keys()].sort();
-    for (const key of sortedKeys) {
-      if (!TRACKING_PARAMS.has(key.toLowerCase())) {
-        filteredParams.set(key, params.get(key)!);
-      }
-    }
-    const search = filteredParams.toString();
-
-    return `${host}${path}${search ? "?" + search : ""}`;
-  } catch {
-    return url.toLowerCase();
-  }
-}
+export type DuplicateType = "exact" | "near" | "title";
 
 export interface DuplicateGroup {
   normalizedUrl: string;
   bookmarks: FlatBookmark[];
-  type: "exact" | "near" | "title";
+  type: DuplicateType;
+}
+
+/** Host without "www." plus path without trailing slash: ignores protocol, query and fragment. */
+function pageKey(url: string): string {
+  try {
+    const parsed = new URL(url);
+    // Without a host (javascript:, data:, about:...) there is no page to compare
+    if (!parsed.hostname) return url;
+    const host = parsed.host.replace(/^www\./, "");
+    return `${host}${parsed.pathname.replace(/\/+$/, "") || "/"}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Whether these bookmarks still form a group of the given type. */
+function isGroup(type: DuplicateType, bookmarks: { url: string }[]): boolean {
+  if (bookmarks.length < 2) return false;
+  if (type === "exact") return true;
+  // Near and title groups must not merely repeat an exact or near group
+  const key = type === "near" ? (url: string) => url : pageKey;
+  return new Set(bookmarks.map((b) => key(b.url))).size > 1;
+}
+
+function groupBy(bookmarks: FlatBookmark[], key: (b: FlatBookmark) => string): FlatBookmark[][] {
+  const map = new Map<string, FlatBookmark[]>();
+  for (const bookmark of bookmarks) {
+    const k = key(bookmark);
+    if (!k) continue;
+    const existing = map.get(k);
+    if (existing) {
+      existing.push(bookmark);
+    } else {
+      map.set(k, [bookmark]);
+    }
+  }
+  return [...map.values()];
 }
 
 export function findDuplicates(bookmarks: FlatBookmark[]): DuplicateGroup[] {
-  const groups: DuplicateGroup[] = [];
+  const newestFirst = [...bookmarks].sort((a, b) => (b.dateAdded ?? 0) - (a.dateAdded ?? 0));
 
-  // Exact duplicates (same normalized URL)
-  const urlMap = new Map<string, FlatBookmark[]>();
-  for (const bookmark of bookmarks) {
-    const normalized = normalizeUrl(bookmark.url);
-    const existing = urlMap.get(normalized);
-    if (existing) {
-      existing.push(bookmark);
-    } else {
-      urlMap.set(normalized, [bookmark]);
-    }
-  }
+  const collect = (
+    type: DuplicateType,
+    key: (b: FlatBookmark) => string,
+    label: (first: FlatBookmark) => string,
+  ): DuplicateGroup[] =>
+    groupBy(newestFirst, key)
+      .filter((dupes) => isGroup(type, dupes))
+      .map((dupes) => ({ normalizedUrl: label(dupes[0]!), bookmarks: dupes, type }));
 
-  for (const [normalizedUrl, dupes] of urlMap) {
-    if (dupes.length > 1) {
-      groups.push({ normalizedUrl, bookmarks: dupes, type: "exact" });
-    }
-  }
+  return [
+    // Exact: the very same URL, character for character
+    ...collect("exact", (b) => b.url, (b) => b.url),
+    // Near: same page, but the URLs differ (protocol, "www.", trailing slash, query or fragment)
+    ...collect("near", (b) => pageKey(b.url), (b) => pageKey(b.url)),
+    // Title: same title on different pages
+    ...collect("title", (b) => b.title.toLowerCase().trim(), (b) => b.title),
+  ];
+}
 
-  // Near duplicates (same domain + path, different query)
-  const pathMap = new Map<string, FlatBookmark[]>();
-  for (const bookmark of bookmarks) {
-    try {
-      const parsed = new URL(bookmark.url);
-      let host = parsed.hostname.toLowerCase();
-      if (host.startsWith("www.")) host = host.slice(4);
-      const pathKey = `${host}${parsed.pathname.replace(/\/+$/, "") || "/"}`;
-      const existing = pathMap.get(pathKey);
-      if (existing) {
-        existing.push(bookmark);
-      } else {
-        pathMap.set(pathKey, [bookmark]);
-      }
-    } catch {
-      // skip invalid URLs
-    }
-  }
+interface Group {
+  type: DuplicateType;
+  bookmarks: { id: string; url: string }[];
+}
 
-  const exactNormalized = new Set(
-    groups.map((g) => g.normalizedUrl),
-  );
-
-  for (const [pathKey, dupes] of pathMap) {
-    if (dupes.length > 1) {
-      const normalized = normalizeUrl(dupes[0]!.url);
-      if (!exactNormalized.has(normalized)) {
-        groups.push({
-          normalizedUrl: pathKey,
-          bookmarks: dupes,
-          type: "near",
-        });
-      }
-    }
-  }
-
-  // Title duplicates (same title, different URLs)
-  const titleMap = new Map<string, FlatBookmark[]>();
-  for (const bookmark of bookmarks) {
-    const titleKey = bookmark.title.toLowerCase().trim();
-    if (!titleKey) continue;
-    const existing = titleMap.get(titleKey);
-    if (existing) {
-      existing.push(bookmark);
-    } else {
-      titleMap.set(titleKey, [bookmark]);
-    }
-  }
-
-  for (const [, dupes] of titleMap) {
-    if (dupes.length > 1) {
-      const urls = new Set(dupes.map((b) => normalizeUrl(b.url)));
-      if (urls.size > 1) {
-        groups.push({
-          normalizedUrl: dupes[0]!.title,
-          bookmarks: dupes,
-          type: "title",
-        });
-      }
-    }
-  }
-
+/**
+ * IDs to delete so that each group keeps its newest bookmark. A bookmark can
+ * belong to several groups, so each group keeps the newest one that earlier
+ * groups have not already marked, never leaving a group empty.
+ */
+export function planDeletions(groups: Group[]): string[] {
+  const doomed = new Set<string>();
   for (const group of groups) {
-    group.bookmarks.sort((a, b) => (b.dateAdded ?? 0) - (a.dateAdded ?? 0));
+    for (const b of group.bookmarks.filter((b) => !doomed.has(b.id)).slice(1)) {
+      doomed.add(b.id);
+    }
   }
+  return [...doomed];
+}
 
-  return groups;
+/** Removes deleted bookmarks from the groups, dropping groups that no longer qualify. */
+export function pruneGroups<G extends Group>(groups: G[], removed: Set<string>): G[] {
+  return groups
+    .map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !removed.has(b.id)) }))
+    .filter((g) => isGroup(g.type, g.bookmarks));
 }

@@ -65,3 +65,25 @@ test("delete all duplicates keeps exactly one bookmark per group", async ({ open
     .toBe(1);
   expect((await listBookmarks(page)).some((b) => b.title === "Unique")).toBe(true);
 });
+
+test("filtering on Exact only deletes identical URLs", async ({ openPopup }) => {
+  const page = await openPopup();
+  await seedBookmarks(page, {
+    folders: [
+      { title: "A", bookmarks: [{ title: "Copy A", url: "https://example.com/#/one" }] },
+      { title: "B", bookmarks: [{ title: "Copy B", url: "https://example.com/#/one" }] },
+      { title: "C", bookmarks: [{ title: "Route two", url: "https://example.com/#/two" }] },
+    ],
+  });
+  await page.reload();
+
+  await page.getByRole("button", { name: "Duplicates", exact: true }).click();
+  await page.getByRole("button", { name: "Scan for Duplicates" }).click();
+  await page.getByRole("button", { name: "1 Exact" }).click();
+  await expect(page.getByText("Route two")).toHaveCount(0);
+  await page.getByRole("button", { name: /Delete Exact duplicates/ }).click();
+  await page.getByRole("button", { name: "Delete All", exact: true }).click();
+
+  await expect.poll(async () => (await listBookmarks(page)).length).toBe(2);
+  expect((await listBookmarks(page)).some((b) => b.title === "Route two")).toBe(true);
+});

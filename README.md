@@ -16,7 +16,7 @@ Kupangai is fully functional for free. A small one-time license unlocks extra po
 
 - **AI-powered organization** — Categorizes uncategorized bookmarks into folders using your preferred AI model. Preview suggested moves before applying.
 - **Broken link detection** — On-demand health check for all bookmarks: dead links, timeouts, and redirects. Offers Wayback Machine archived versions for broken URLs.
-- **Duplicate detection** — Finds exact URL duplicates, near-duplicates (same page, different tracking params), and title-based matches.
+- **Duplicate detection** — Finds exact duplicates (identical URLs), near-duplicates (same page, different URL), and title-based matches. Filter by type to review, delete or export only those.
 - **Quick search** — Instant search overlay across all bookmarks.
 - **Empty folder cleanup** — Scan and remove empty bookmark folders left behind after reorganization.
 - **Dark mode** — Follows your system preference.

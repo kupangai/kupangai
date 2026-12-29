@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeUrl, findDuplicates } from "./duplicates";
+import { findDuplicates, planDeletions, pruneGroups } from "./duplicates";
 import type { FlatBookmark } from "./tree";
 
 function bookmark(overrides: Partial<FlatBookmark> & { id: string; url: string }): FlatBookmark {
@@ -11,60 +11,31 @@ function bookmark(overrides: Partial<FlatBookmark> & { id: string; url: string }
   };
 }
 
-describe("normalizeUrl", () => {
-  it("strips protocol", () => {
-    expect(normalizeUrl("https://example.com/page")).toBe("example.com/page");
-    expect(normalizeUrl("http://example.com/page")).toBe("example.com/page");
-  });
-
-  it("strips www prefix", () => {
-    expect(normalizeUrl("https://www.example.com/page")).toBe("example.com/page");
-  });
-
-  it("removes trailing slashes", () => {
-    expect(normalizeUrl("https://example.com/")).toBe("example.com/");
-    expect(normalizeUrl("https://example.com/page/")).toBe("example.com/page");
-  });
-
-  it("sorts query parameters", () => {
-    expect(normalizeUrl("https://example.com?b=2&a=1")).toBe("example.com/?a=1&b=2");
-  });
-
-  it("strips tracking parameters", () => {
-    expect(normalizeUrl("https://example.com/page?utm_source=twitter&utm_medium=social&id=42")).toBe("example.com/page?id=42");
-    expect(normalizeUrl("https://example.com/page?fbclid=abc123")).toBe("example.com/page");
-    expect(normalizeUrl("https://example.com/page?gclid=xyz&ref=home&keep=yes")).toBe("example.com/page?keep=yes");
-  });
-
-  it("lowercases the hostname", () => {
-    expect(normalizeUrl("https://Example.COM/Page")).toBe("example.com/Page");
-  });
-
-  it("handles invalid URLs gracefully", () => {
-    expect(normalizeUrl("not-a-url")).toBe("not-a-url");
-  });
-});
-
 describe("findDuplicates", () => {
+  const types = (...urls: string[]) =>
+    findDuplicates(urls.map((url, i) => bookmark({ id: String(i), title: `T${i}`, url }))).map((g) => g.type);
+
   it("finds exact duplicates", () => {
-    const bookmarks = [
-      bookmark({ id: "1", url: "https://example.com/page" }),
-      bookmark({ id: "2", url: "https://www.example.com/page" }),
-    ];
-    const groups = findDuplicates(bookmarks);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.type).toBe("exact");
-    expect(groups[0]!.bookmarks).toHaveLength(2);
+    expect(types("https://example.com/page", "https://example.com/page")).toEqual(["exact"]);
   });
 
-  it("finds exact duplicates differing only by tracking params", () => {
-    const bookmarks = [
-      bookmark({ id: "1", url: "https://example.com/page" }),
-      bookmark({ id: "2", url: "https://example.com/page?utm_source=twitter" }),
-    ];
-    const groups = findDuplicates(bookmarks);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.type).toBe("exact");
+  it.each([
+    ["protocol", "http://example.com/page"],
+    ["www", "https://www.example.com/page"],
+    ["trailing slash", "https://example.com/page/"],
+    ["query", "https://example.com/page?ref=home"],
+    ["fragment", "https://example.com/page#section"],
+  ])("treats URLs differing by %s as near, not exact", (_, url) => {
+    expect(types("https://example.com/page", url)).toEqual(["near"]);
+  });
+
+  it("does not call different hash routes exact", () => {
+    expect(types("https://example.com/#/inbox", "https://example.com/#/settings")).toEqual(["near"]);
+  });
+
+  it("does not group different bookmarklets or ports", () => {
+    expect(types("javascript:alert(1)", "javascript:alert(2)")).toEqual([]);
+    expect(types("http://localhost:3000/", "http://localhost:8080/")).toEqual([]);
   });
 
   it("finds near duplicates with different query params", () => {
@@ -105,5 +76,26 @@ describe("findDuplicates", () => {
     ];
     const groups = findDuplicates(bookmarks);
     expect(groups).toHaveLength(0);
+  });
+});
+
+describe("deleting duplicates", () => {
+  const groups = findDuplicates([
+    bookmark({ id: "old", url: "https://example.com/a", dateAdded: 1 }),
+    bookmark({ id: "mid", url: "https://example.com/a", dateAdded: 2 }),
+    bookmark({ id: "new", url: "https://example.com/a?x=1", dateAdded: 3 }),
+  ]);
+
+  it("keeps the newest of each group of the chosen type", () => {
+    expect(planDeletions(groups.filter((g) => g.type === "exact"))).toEqual(["old"]);
+  });
+
+  it("never empties a group when groups overlap", () => {
+    expect(planDeletions(groups).sort()).toEqual(["mid", "old"]);
+  });
+
+  it("drops groups that no longer qualify", () => {
+    expect(pruneGroups(groups, new Set(["new"])).map((g) => g.type)).toEqual(["exact"]);
+    expect(pruneGroups(groups, new Set(["old"])).map((g) => g.type)).toEqual(["near"]);
   });
 });
