@@ -115,14 +115,18 @@ test("the Insights section is expanded by default and remembers being collapsed"
   await page.reload();
 
   const details = page.locator("details");
+  // The preference is saved asynchronously: reloading before that would lose it
+  const saved = () => page.evaluate(async () => (await chrome.storage.local.get("insightsOpen")).insightsOpen);
   await expect(details).toHaveAttribute("open", "");
 
   await details.locator("summary").click();
   await expect(details).not.toHaveAttribute("open", "");
+  await expect.poll(saved).toBe(false);
   await page.reload();
   await expect(page.locator("details")).not.toHaveAttribute("open", "");
 
   await page.locator("details summary").click();
+  await expect.poll(saved).toBe(true);
   await page.reload();
   await expect(page.locator("details")).toHaveAttribute("open", "");
 });

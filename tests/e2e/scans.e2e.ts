@@ -43,7 +43,9 @@ test("duplicate scan finds an exact duplicate and the dashboard reports it", asy
   await page.getByRole("button", { name: "Scan for Duplicates" }).click();
 
   await expect(page.getByRole("button", { name: "1 Exact" })).toBeVisible();
-  await expect(page.getByText("Same page", { exact: true })).toBeVisible();
+  // By checkbox: which of the two is tagged "Newest" depends on their creation timestamps
+  await expect(page.getByRole("checkbox", { name: "Select Same page", exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Select Same page again" })).toBeVisible();
   await expect(page.getByText("Unique")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
