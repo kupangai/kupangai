@@ -2,6 +2,7 @@ import { createProvider } from "~/lib/ai/provider";
 import { settingsStorage, organizationSettingsStorage } from "~/lib/storage/settings";
 import {
   getFullTree,
+  getLiveBookmarkIds,
   flattenBookmarks,
   extractFolders,
   getFolderPaths,
@@ -134,6 +135,8 @@ async function autoOrganizeSingle(
   const suggestedFolder = (await provider.chat(prompt)).trim();
   if (!suggestedFolder) return;
 
+  if (!(await getLiveBookmarkIds()).has(bookmarkId)) return;
+
   const [node] = await browser.bookmarks.get(bookmarkId);
   const originalParentId = node?.parentId ?? "1";
   const folderId = await ensureFolderExists(suggestedFolder, folders);
@@ -176,7 +179,7 @@ async function drainAutoOrganizeRetryQueue() {
   for (const item of items) {
     try {
       const [node] = await browser.bookmarks.get(item.bookmarkId).catch(() => [null]);
-      if (!node) {
+      if (!node || !(await getLiveBookmarkIds()).has(item.bookmarkId)) {
         await autoOrganizeRetryQueue.remove(item.bookmarkId);
         continue;
       }
@@ -367,6 +370,7 @@ async function runApplySuggestionsInBackground(
   try {
     const tree = await getFullTree();
     const folders = extractFolders(tree);
+    const liveIds = new Set(flattenBookmarks(tree).map((b) => b.id));
     let moved = 0;
     const errors: string[] = [];
 
@@ -374,6 +378,7 @@ async function runApplySuggestionsInBackground(
       if (isAborted("apply")) break;
       const s = suggestions[i]!;
       try {
+        if (!liveIds.has(s.bookmarkId)) continue;
         const [bm] = await browser.bookmarks.get(s.bookmarkId);
         if (!bm) continue;
         const originalParentId = bm.parentId ?? "1";
@@ -1434,8 +1439,10 @@ async function handleMessage(
       try {
         let deleted = 0;
         const errors: string[] = [];
+        const liveIds = await getLiveBookmarkIds();
         for (const id of message.ids) {
           try {
+            if (!liveIds.has(id)) continue;
             const [bm] = await browser.bookmarks.get(id);
             if (!bm) continue;
             await browser.bookmarks.remove(id);
@@ -1465,8 +1472,10 @@ async function handleMessage(
       try {
         let moved = 0;
         const errors: string[] = [];
+        const liveIds = await getLiveBookmarkIds();
         for (const id of message.ids) {
           try {
+            if (!liveIds.has(id)) continue;
             const [bm] = await browser.bookmarks.get(id);
             if (!bm || bm.parentId === message.targetFolderId) continue;
             await browser.bookmarks.move(id, { parentId: message.targetFolderId });
@@ -1574,8 +1583,9 @@ async function handleMessage(
     case "search-bookmarks": {
       try {
         const results = await browser.bookmarks.search(message.query);
+        const liveIds = await getLiveBookmarkIds();
         const bookmarks = results
-          .filter((b) => b.url)
+          .filter((b) => liveIds.has(b.id))
           .map((b) => ({
             id: b.id,
             title: b.title ?? "",

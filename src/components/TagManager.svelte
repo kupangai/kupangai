@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tagStorage } from "~/lib/storage/tags";
+  import { getLiveBookmarkIds } from "~/lib/bookmarks/tree";
   import EmptyState from "~/components/ui/EmptyState.svelte";
   import { sendMessage } from "~/lib/messaging";
   import ConfirmBar from "~/components/ui/ConfirmBar.svelte";
@@ -50,10 +51,12 @@
     const bookmarkIds = await tagStorage.getBookmarksByTag(tag);
     const results: BookmarkWithTags[] = [];
 
+    const liveIds = await getLiveBookmarkIds();
+
     for (const id of bookmarkIds) {
       try {
         const [bm] = await browser.bookmarks.get(id);
-        if (bm?.url) {
+        if (bm?.url && liveIds.has(id)) {
           const tags = await tagStorage.getForBookmark(id);
           results.push({ id, title: bm.title ?? "", url: bm.url, tags });
         }

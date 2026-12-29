@@ -14,8 +14,26 @@ export interface FolderNode {
   children: FolderNode[];
 }
 
+/**
+ * Vivaldi keeps deleted bookmarks in a Trash folder of the bookmark tree, which
+ * it flags with a non-standard `trash` property (its title is localized).
+ */
+export function withoutTrash(
+  nodes: Browser.bookmarks.BookmarkTreeNode[],
+): Browser.bookmarks.BookmarkTreeNode[] {
+  return nodes
+    .filter((node) => !(node as { trash?: boolean }).trash)
+    .map((node) => (node.children ? { ...node, children: withoutTrash(node.children) } : node));
+}
+
+/** The bookmark tree, without anything the user has deleted */
 export async function getFullTree(): Promise<Browser.bookmarks.BookmarkTreeNode[]> {
-  return browser.bookmarks.getTree();
+  return withoutTrash(await browser.bookmarks.getTree());
+}
+
+/** To check IDs from `bookmarks.get`, `search` or stored results, which may point into the Trash */
+export async function getLiveBookmarkIds(): Promise<Set<string>> {
+  return new Set(flattenBookmarks(await getFullTree()).map((b) => b.id));
 }
 
 export function flattenBookmarks(
